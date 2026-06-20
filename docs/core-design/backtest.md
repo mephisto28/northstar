@@ -26,7 +26,7 @@ class BacktestSpec:
     initial_cash: float
 ```
 
-`BacktestEngine.run(spec)` 返回 `BacktestResult`，写入 `backtest/{run_id}/...`。
+`BacktestEngine.run(spec)` 返回 `BacktestResult`，写入 `06_Backtest/{run_id}/...`。
 
 ## 信号源
 
@@ -109,7 +109,7 @@ class RiskGuard(Protocol):
 
 ## 回测产物
 
-写入 `backtest/{run_id}/`：
+写入 `06_Backtest/{run_id}/`：
 
 - `nav.parquet`：日 NAV 与多个收益指标。
 - `positions.parquet`：每日持仓快照。
@@ -120,7 +120,7 @@ class RiskGuard(Protocol):
 ## 复用 evaluation
 
 - 回测信号本身可视作"因子"，喂给 evaluation 计算 IC / 分组等。
-- portfolio 收益与基准对比的工具放 `backtest/attribution.py`，纯函数。
+- portfolio 收益与基准对比的工具放 `src/northstar/backtest/attribution.py`，纯函数。
 
 ## 与 live 的对偶
 
@@ -138,4 +138,4 @@ class RiskGuard(Protocol):
 ## 与其他模块的边界
 
 - 不允许 import `live/`；live 与 backtest 通过共享的 `execution/` 抽象解耦。
-- 不允许写盘到 `factors/` 或 `evaluation/`；只写 `backtest/{run_id}/`。
+- 不允许写盘到 `03_Factors/` 或 `04_Evaluation/`；只写 `06_Backtest/{run_id}/`。

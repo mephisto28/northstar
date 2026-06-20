@@ -259,10 +259,12 @@ class BatchRunner:
         return tuple(hashes)
 
     def _resolve_path(self, key: DatasetKey, d: date, *, version: str | None = None):
+        if key.frequency.is_tick:
+            return self.paths.raw_tick(key, d)
         if key.frequency.is_intraday and not key.frequency.is_tick:
             return self.paths.raw_intraday(key, d)
         if key.frequency == Frequency.D1:
-            # Derived daily datasets live under ``derived/{ns}/v{ver}``.
+            # Derived daily datasets live under ``02_Derived/{ns}/v{ver}``.
             return self.paths.derived_file(key, version or "1.0", d)
         return None
 

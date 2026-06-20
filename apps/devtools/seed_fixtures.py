@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """Seed deterministic synthetic minute-bar fixtures for the demo walkthrough.
 
-Writes parquet files under ``{data_root}/raw/intraday/1m/quotation/{date}.parquet``
-for the demo universe + a corresponding ``daily/quotation`` summary.
+Writes parquet files under
+``{data_root}/01_Raw/03_Intraday/1m/quotation/{date}.parquet`` for the demo
+universe + a corresponding ``01_Raw/01_Daily/quotation`` summary.
 """
 
 from __future__ import annotations

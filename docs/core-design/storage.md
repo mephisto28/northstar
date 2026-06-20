@@ -4,30 +4,32 @@
 
 ## 数据根目录
 
-默认 `${NORTHSTAR_DATA_ROOT}`，未设置时为 `/data/northstar`。可在 `apps/` 的入口脚本覆盖；`src/` 内部不允许硬编码路径。
+默认 `${NORTHSTAR_DATA_ROOT}`，未设置时为 `/mnt/nvme03/northstar`。可在 `apps/` 的入口脚本覆盖；`src/` 内部不允许硬编码路径。
 
 ## 顶层布局
 
 ```
 {data_root}/
-├── raw/                                          # 原始数据
-│   ├── tick/{date}.parquet                       # 全市场单日 tick
-│   ├── daily/{dataset}/{date}.parquet            # 日频原始
-│   └── intraday/{freq}/{dataset}/{date}.parquet  # 日内原始
-├── derived/                                      # tick→daily / tick→intraday 派生
+├── 00_External/                                  # 外部/旧系统文件，只读
+├── 01_Raw/                                       # 原始数据
+│   ├── 01_Daily/{dataset}/{date}.parquet         # 日频原始
+│   ├── 02_Tick/{dataset}/{date}.parquet          # tick 原始
+│   └── 03_Intraday/{freq}/{dataset}/{date}.parquet
+├── 02_Derived/                                   # tick→daily / tick→intraday 派生
 │   └── {namespace}/v{version}/{date}.parquet
-├── factors/                                      # 因子产物
-│   ├── {factor_name}/v{version}/{date}.parquet
-│   └── shadow/{factor_name}/v{version}/{date}.parquet
-├── evaluation/                                   # 评估产物
+├── 03_Factors/                                   # 因子产物
+│   ├── 01_Shadow/{factor_name}/v{version}/{date}.parquet
+│   └── 02_Production/{factor_name}/v{version}/{date}.parquet
+├── 04_Evaluation/                                # 评估产物
 │   └── {factor_name}/{report_type}/{date}.parquet
-├── modeling/                                     # 模型与训练样本
-│   ├── samples/{dataset}/{date}.parquet
-│   └── checkpoints/{model_name}/v{version}/...
-├── backtest/                                     # 回测结果
+├── 05_Modeling/                                  # 模型与训练样本
+│   ├── 01_Samples/{dataset}/{date}.parquet
+│   └── 03_Checkpoints/{model_name}/v{version}/...
+├── 06_Backtest/                                  # 回测结果
 │   └── {run_id}/{kind}.parquet
-└── registry/                                     # 注册中心
-    ├── events.parquet                            # append-only
+├── 10_Live/                                      # 实时链路落盘或缓存
+└── 99_Registry/                                  # 注册中心
+    ├── events/                                   # append-only per-run parquet
     └── views/                                    # DuckDB 视图缓存
 ```
 
@@ -62,7 +64,7 @@
 - `vw_lineage(factor_name, version, derived_namespace, derived_version)`
 - `vw_coverage(factor_name, version, first_date, last_date, n_dates)`
 
-视图直接 SELECT `registry/events.parquet`，无独立物化。删除事件按 append 一条 `event_type='void'` 实现，永不修改历史。
+视图直接 SELECT `99_Registry/events/*.parquet`，无独立物化。删除事件按 append 一条 `event_type='void'` 实现，永不修改历史。
 
 ## 读写隔离
 

@@ -36,6 +36,9 @@ Northstar 项目的全部设计文档入口。所有规范文件保持中文、�
 里程碑级需求与落地计划，一般来说不需要查看。与core-design不同，可以详细、可以含时间表与验收清单，但接口必须与 core-design 已冻结的契约一致。
 - [001_mvp.md](exec-plans/001_mvp.md)：端到端最小可运行版本（OFI 派生 + 因子 + 评估）。
 
+## 数据资产（databases/）
+
+- [files.md](databases/files.md)：本地 parquet 数据根目录、旧数据迁入位置、标准目录和命名规则。
 
 ## 写文档约束
 

@@ -30,12 +30,12 @@ uv run python apps/batch/evaluate.py \
 运行后会在 `$NORTHSTAR_DATA_ROOT` 下看到：
 
 ```text
-raw/intraday/1m/quotation/YYYY-MM-DD.parquet
-raw/daily/quotation/YYYY-MM-DD.parquet
-derived/stock__1d__ofi_impact/v1.0/YYYY-MM-DD.parquet
-factors/shadow/ofi_expectation_gap/v1.0/YYYY-MM-DD.parquet
-evaluation/ofi_expectation_gap/summary/YYYY-MM-DD.parquet
-registry/events/<run_id>.parquet
+01_Raw/03_Intraday/1m/quotation/YYYY-MM-DD.parquet
+01_Raw/01_Daily/quotation/YYYY-MM-DD.parquet
+02_Derived/stock__1d__ofi_impact/v1.0/YYYY-MM-DD.parquet
+03_Factors/01_Shadow/ofi_expectation_gap/v1.0/YYYY-MM-DD.parquet
+04_Evaluation/ofi_expectation_gap/summary/YYYY-MM-DD.parquet
+99_Registry/events/<run_id>.parquet
 ```
 
 派生数据和因子产物由 runner 写入 `content_hash`、`input_hashes`、`code_version`、`runner_id` 等 parquet schema metadata。registry 事件记录 manifest 注册和每次运行结果。

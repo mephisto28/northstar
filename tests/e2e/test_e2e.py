@@ -100,10 +100,12 @@ def test_e2e_walkthrough(tmp_path: Path) -> None:
     )
 
     # 5. Validate disk layout per the contract.
-    derived_dir = tmp_path / "derived" / "stock__1d__ofi_impact" / "v1.0"
-    factor_dir = tmp_path / "factors" / "shadow" / "ofi_expectation_gap" / "v1.0"
-    eval_dir = tmp_path / "evaluation" / "ofi_expectation_gap" / "summary"
-    events_dir = tmp_path / "registry" / "events"
+    derived_dir = tmp_path / "02_Derived" / "stock__1d__ofi_impact" / "v1.0"
+    factor_dir = (
+        tmp_path / "03_Factors" / "01_Shadow" / "ofi_expectation_gap" / "v1.0"
+    )
+    eval_dir = tmp_path / "04_Evaluation" / "ofi_expectation_gap" / "summary"
+    events_dir = tmp_path / "99_Registry" / "events"
 
     assert any(derived_dir.glob("2024-*.parquet"))
     assert any(factor_dir.glob("2024-*.parquet"))

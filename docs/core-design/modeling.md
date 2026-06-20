@@ -66,7 +66,7 @@ class ModelManifest:
     outputs: tuple[ModelOutput, ...]
 ```
 
-输出落盘 `evaluation/{model}/inference/{date}.parquet`，可被下一级 trainer / portfolio 模块消费。
+输出落盘 `04_Evaluation/{model}/inference/{date}.parquet`，可被下一级 trainer / portfolio 模块消费。
 
 ## 训练循环
 

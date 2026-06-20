@@ -193,6 +193,8 @@ class DerivedRunner:
         }
 
     def _resolve_input_path(self, key: DatasetKey, d: date):
+        if key.frequency.is_tick:
+            return self.paths.raw_tick(key, d)
         if key.frequency.is_intraday and not key.frequency.is_tick:
             return self.paths.raw_intraday(key, d)
         if key.frequency == Frequency.D1:

@@ -49,9 +49,9 @@ CI 必须全部通过，PR 才能合并。
 
 ### 闸门 4：shadow-run 窗口
 
-- 合并后自动进入 shadow：写盘到 `factors/shadow/{name}/v{ver}/`，evaluation summary `status='shadow'`。
+- 合并后自动进入 shadow：写盘到 `03_Factors/01_Shadow/{name}/v{ver}/`，evaluation summary `status='shadow'`。
 - 至少 `MIN_SHADOW_DAYS`（默认 20 个交易日）通过后才允许 promote。
-- promote 由 Human 通过 `apps/devtools/promote.py` 触发 → registry 写 `promoted` 事件，runner 之后写到 `factors/{name}/v{ver}/`，modeling 自动纳入。
+- promote 由 Human 通过 `apps/devtools/promote.py` 触发 → registry 写 `promoted` 事件，runner 之后写到 `03_Factors/02_Production/{name}/v{ver}/`，modeling 自动纳入。
 
 ## PR 模板
 
@@ -110,4 +110,4 @@ CI 必须全部通过，PR 才能合并。
 ## 与其他模块的边界
 
 - 本文档定义流程，不定义具体实现；CI 工具、闸门脚本进 `apps/devtools/`。
-- 与 registry 的关系：闸门事件统一写入 `registry/events.parquet`，作为审计来源。
+- 与 registry 的关系：闸门事件统一写入 `99_Registry/events/`，作为审计来源。

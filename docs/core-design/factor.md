@@ -103,7 +103,7 @@ DSL 仅为快速原型；底层编译成 Python 函数 + 同样的依赖元数�
    - `needs_factor` 不形成环（注册期 DAG 检查）
    - `version` 与已有版本不冲突（允许同 name 多版本并存）
 3. content_hash = hash(规范化 AST + 依赖锁定集 + version)。
-4. 写入内存 registry；CI 阶段同时写入 `registry/events.parquet`（type=`registered`）。
+4. 写入内存 registry；CI 阶段同时写入 `99_Registry/events/`（type=`registered`）。
 5. AI 工作流闸门（见 `ai-workflow.md`）随后触发。
 
 ## 形状与对齐

@@ -3,7 +3,7 @@
 
 Reads the factor's shadow parquet output + the daily close panel, builds a
 ``FactorPanel`` with horizon-1 forward returns, computes per-day IC summaries,
-and writes them under ``evaluation/{name}/summary/{date}.parquet``.
+and writes them under ``04_Evaluation/{name}/summary/{date}.parquet``.
 """
 
 from __future__ import annotations

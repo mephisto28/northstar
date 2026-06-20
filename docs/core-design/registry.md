@@ -6,7 +6,7 @@
 
 - 所有 `Computation`（derived / factor / model）注册时生成不可变 manifest。
 - 物化事件 append-only，永不就地修改。"删除"通过 `event_type='void'` 追加实现，历史可审计。
-- 查询走 DuckDB 视图，跑在 `registry/events.parquet` 之上，无需独立服务。
+- 查询走 DuckDB 视图，跑在 `99_Registry/events/*.parquet` 之上，无需独立服务。
 - AI PR 合并即注册：CI 读 manifest，生成 `event_type='registered'` 事件。
 
 ## Manifest 总览
@@ -31,7 +31,7 @@ class ComputationManifest:
 
 ## 事件日志
 
-`registry/events.parquet` 是 append-only 列存：
+`99_Registry/events/{run_id}.parquet` 是 append-only 列存：
 
 ```
 event_id (uuid)

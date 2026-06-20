@@ -68,7 +68,7 @@ runner 在初始化时选定 sink，compute 函数对此透明。
 2. **下游因子声明 lookback 超出现有覆盖**：context 求解阶段 fail-fast，提示开 backfill。
 3. **每日新数据到达**：dispatcher 跑增量。
 
-任何一次 backfill 触发都写一条 `registry/events.parquet` 记录。
+任何一次 backfill 触发都写一条 `99_Registry/events/` 记录。
 
 ## 注册校验
 
@@ -96,13 +96,13 @@ runner 在初始化时选定 sink，compute 函数对此透明。
 任何一日失败时：
 
 - runner 不写部分输出（atomic）。
-- 失败事件写入 `registry/events.parquet`，包含异常类型、message、input hash。
+- 失败事件写入 `99_Registry/events/`，包含异常类型、message、input hash。
 - 失败不阻塞其他日期；除非用户在 CLI 指定 `--fail-fast`。
 
 ## 与其他模块的边界
 
-- `derived/` 不直接 import `factors/` 或 `evaluation/`。
-- 不允许写盘超出 `derived/` 目录之外。
+- `src/northstar/derived/` 不直接 import `factors/` 或 `evaluation/`。
+- 派生产物不允许写盘超出 `02_Derived/` 目录之外。
 - `apps/batch/derive_*.py` 是入口；具体计算逻辑必须放在 `src/northstar/derived/` 或下属模块里。
 
 ## 测试要求

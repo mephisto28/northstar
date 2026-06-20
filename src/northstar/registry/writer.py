@@ -77,7 +77,7 @@ class RegistryWriter(Protocol):
 
 
 class ParquetRegistryWriter:
-    """Append-only writer backed by per-run parquet files in ``registry/events/``."""
+    """Append-only writer backed by per-run parquet files in ``99_Registry/events/``."""
 
     def __init__(self, *, events_dir: Path, run_id: str | None = None) -> None:
         self._events_dir = events_dir

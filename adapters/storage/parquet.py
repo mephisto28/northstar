@@ -153,6 +153,8 @@ class ParquetDataLoader:
                     f"no derived version configured for {ns!r}"
                 )
             return self.root.derived_file(key.namespace_key, version, d)
+        if key.frequency is Frequency.TICK:
+            return self.root.raw_tick(key, d)
         if key.frequency.is_intraday:
             return self.root.raw_intraday(key, d)
         return self.root.raw_daily(key, d)
@@ -228,6 +230,8 @@ class ParquetDataLoader:
             if version is None:
                 return ()
             root = self.root.derived_dir(key.namespace_key, version)
+        elif key.frequency is Frequency.TICK:
+            root = self.root.raw_tick(key, date(1970, 1, 1)).parent
         elif key.frequency.is_intraday:
             root = self.root.raw_intraday(key, date(1970, 1, 1)).parent
         else:

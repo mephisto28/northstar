@@ -2,7 +2,7 @@
 
 Three entrypoints. All flags are uniform:
 `--start YYYY-MM-DD --end YYYY-MM-DD`. Data root is read from `NORTHSTAR_DATA_ROOT`
-(defaults to `/data/northstar`) and can be overridden via `--data-root`.
+(defaults to `/mnt/nvme03/northstar`) and can be overridden via `--data-root`.
 
 ```bash
 # 1. Backfill the OFI impact derived dataset for an interval.
