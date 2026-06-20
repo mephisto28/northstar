@@ -1,0 +1,76 @@
+"""Concrete ``StoragePaths`` implementation: the canonical disk layout.
+
+Single source of truth for paths used by parquet adapter and apps.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from northstar.core.domain import DatasetKey
+from northstar.data.storage import StoragePaths
+
+DEFAULT_DATA_ROOT = "/data/northstar"
+
+
+@dataclass(frozen=True, slots=True)
+class DataRoot(StoragePaths):
+    root: Path
+
+    @classmethod
+    def from_env(cls, override: str | os.PathLike[str] | None = None) -> DataRoot:
+        if override is not None:
+            return cls(Path(override).resolve())
+        env = os.environ.get("NORTHSTAR_DATA_ROOT")
+        return cls(Path(env or DEFAULT_DATA_ROOT).resolve())
+
+    # ---- raw -----------------------------------------------------------------
+
+    def raw_intraday(self, key: DatasetKey, d: date) -> Path:
+        freq = key.frequency.value
+        ds = key.dataset
+        return self.root / "raw" / "intraday" / freq / ds / f"{d.isoformat()}.parquet"
+
+    def raw_daily(self, key: DatasetKey, d: date) -> Path:
+        ds = key.dataset
+        return self.root / "raw" / "daily" / ds / f"{d.isoformat()}.parquet"
+
+    # ---- derived -------------------------------------------------------------
+
+    def derived_dir(self, key: DatasetKey, version: str) -> Path:
+        return self.root / "derived" / key.path_segment / f"v{version}"
+
+    def derived_file(self, key: DatasetKey, version: str, d: date) -> Path:
+        return self.derived_dir(key, version) / f"{d.isoformat()}.parquet"
+
+    # ---- factors -------------------------------------------------------------
+
+    def factor_dir(self, name: str, version: str, *, shadow: bool) -> Path:
+        if shadow:
+            return self.root / "factors" / "shadow" / name / f"v{version}"
+        return self.root / "factors" / name / f"v{version}"
+
+    def factor_file(self, name: str, version: str, d: date, *, shadow: bool) -> Path:
+        return self.factor_dir(name, version, shadow=shadow) / f"{d.isoformat()}.parquet"
+
+    # ---- evaluation ----------------------------------------------------------
+
+    def evaluation_file(self, factor_name: str, report_type: str, d: date) -> Path:
+        return (
+            self.root / "evaluation" / factor_name / report_type / f"{d.isoformat()}.parquet"
+        )
+
+    # ---- registry ------------------------------------------------------------
+
+    def registry_dir(self) -> Path:
+        return self.root / "registry"
+
+    def registry_events_root(self) -> Path:
+        return self.registry_dir() / "events"
+
+
+def resolve_data_root(override: str | os.PathLike[str] | None = None) -> DataRoot:
+    return DataRoot.from_env(override)
