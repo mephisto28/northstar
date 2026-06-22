@@ -1,6 +1,8 @@
-"""Concrete ``StoragePaths`` implementation: the canonical disk layout.
+"""Concrete local-file artifact resolver for the parquet adapter.
 
-Single source of truth for paths used by parquet adapter and apps.
+Single source of truth for paths used by current parquet adapter and apps. The
+inner core consumes this through ``DataArtifactResolver`` when it only needs a
+stable artifact URI or optional local path for hashing.
 """
 
 from __future__ import annotations
@@ -11,7 +13,7 @@ from datetime import date
 from pathlib import Path
 
 from northstar.core.domain import DatasetKey
-from northstar.data.storage import StoragePaths
+from northstar.data.storage import StorageArtifact, StoragePaths
 
 DEFAULT_DATA_ROOT = "/mnt/nvme03/northstar"
 
@@ -48,6 +50,25 @@ class DataRoot(StoragePaths):
     def raw_daily(self, key: DatasetKey, d: date) -> Path:
         ds = key.dataset
         return self.root / "01_Raw" / "01_Daily" / ds / f"{d.isoformat()}.parquet"
+
+    # ---- artifact interface -------------------------------------------------
+
+    def artifact_for(
+        self,
+        key: DatasetKey,
+        d: date,
+        *,
+        version: str | None = None,
+    ) -> StorageArtifact | None:
+        if version is not None:
+            path = self.derived_file(key.namespace_key, version, d)
+        elif key.frequency.is_tick:
+            path = self.raw_tick(key, d)
+        elif key.frequency.is_intraday:
+            path = self.raw_intraday(key, d)
+        else:
+            path = self.raw_daily(key, d)
+        return StorageArtifact(uri=path.as_uri(), local_path=path)
 
     # ---- derived -------------------------------------------------------------
 

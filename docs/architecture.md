@@ -22,9 +22,9 @@ src/northstar/core 领域模型、面板容器、时间轴
 3. **装饰器绑定显式参数**：依赖在装饰器里声明，运行时由 `ContextBuilder` 把窗口数据作为命名参数注入到 `compute`。不允许 compute 内部再去查找未声明字段。
 4. **依赖分组、版本锁定、注册期成环检查**：`needs_daily` 只能引用已注册派生字段；`needs_factor` 只能引用其他因子；`needs_intraday` 引用原始或派生的日内数据。版本必须显式约束，不允许浮动 latest。注册期建 DAG 并拒绝成环。
 5. **批/流同源 compute**：把 compute 写成 `(state, slice) -> column` 的形式，batch 与 live runner 共享一段计算代码，只在 runner 边界注入 `Clock` 与 `DataSource`。
-6. **DuckDB + append-only parquet 作为 registry/lineage 存储**：因子/派生定义随代码进 git；registry 仅记录"物化事件"。lineage 查询走 DuckDB 视图。
+6. **registry 记录物化事件和 artifact URI**：因子/派生定义随代码进 git；registry 仅记录"物化事件"、输入输出 URI 和可复现元数据。当前本地实现可用 append-only parquet，生产可迁移到数据库事件表。
 7. **AI 工作流四道闸门**：黄金哈希 dry-run、成本预估、lookback 覆盖断言、shadow-run 窗口。新因子先 shadow 运行 N 天后才进入模型训练池。
-8. **可复现五件事预先固化**：content hash 基于 AST 与依赖锁定集；Numba 默认禁并行（显式开启 `deterministic` 时才允许）；RNG 由 `(name, version, date)` 派生；时间轴携带 `(tz, session_def, freq)` 三元组；运行时每个输入 parquet 文件的内容 hash 写入产物元数据。
+8. **可复现五件事预先固化**：content hash 基于 AST 与依赖锁定集；Numba 默认禁并行（显式开启 `deterministic` 时才允许）；RNG 由 `(name, version, date)` 派生；时间轴携带 `(tz, session_def, freq)` 三元组；运行时每个输入 artifact 的 URI、文件 hash 或数据库 checksum 写入产物元数据。
 9. **可观测性硬性约束**：所有 runner 必须输出结构化日志、覆盖率/耗时/缺失率指标、失败事件落地。具体字段见 `observability.md`。
 
 ## 目录约束
@@ -82,7 +82,7 @@ class Computation(Protocol):
 - 所有 `Computation` 必须有 `version` 与 `content_hash`；缺一不允许注册。
 - 计算密集路径必须走 numpy / numba / polars；禁止 pandas `groupby.apply` 出现在 `src/`。
 - 时间相关代码必须经过 `TimeAxis`，不允许在模块里散落 `tz_localize`。
-- 任何写盘动作必须经过 `adapters/storage/`，不允许在 `src/` 里出现 `open(...).write`。
+- 任何写入动作必须经过 `adapters/storage/` 的 sink 或数据库 adapter，不允许在 `src/` 里出现裸文件写入或 SQL 写入。
 
 ## 外部链接
 

@@ -53,10 +53,10 @@ class FactorSink(Protocol):
         values: np.ndarray,
         meta: WriteMeta,
         shadow: bool,
-    ) -> Path: ...
+    ) -> str: ...
 
 
 class FileHasher(Protocol):
-    """Stable content hash of a file path (sha256 by default)."""
+    """Stable content hash of a local file path (sha256 by default)."""
 
     def hash_file(self, path: Path) -> str: ...

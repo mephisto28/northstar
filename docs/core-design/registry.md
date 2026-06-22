@@ -1,12 +1,12 @@
 # Registry 与 Lineage
 
-`src/northstar/registry/` 是因子 / 派生 / 模型的 manifest 与运行历史的统一入口。设计取舍：定义随代码进 git；registry 只记录"物化事件"。lineage 查询走 DuckDB 视图。
+`src/northstar/registry/` 是因子 / 派生 / 模型的 manifest 与运行历史的统一入口。设计取舍：定义随代码进 git；registry 只记录"物化事件"、artifact URI 与可复现元数据。
 
 ## 设计原则
 
 - 所有 `Computation`（derived / factor / model）注册时生成不可变 manifest。
 - 物化事件 append-only，永不就地修改。"删除"通过 `event_type='void'` 追加实现，历史可审计。
-- 查询走 DuckDB 视图，跑在 `99_Registry/events/*.parquet` 之上，无需独立服务。
+- 当前本地查询可走 DuckDB 视图，跑在 `99_Registry/events/*.parquet` 之上；生产可迁移到数据库事件表。
 - AI PR 合并即注册：CI 读 manifest，生成 `event_type='registered'` 事件。
 
 ## Manifest 总览
@@ -43,7 +43,7 @@ version
 content_hash
 date              # 物化的目标日期（如果是 run）
 input_hashes      # JSON array
-output_path
+output_path        # 历史字段名；语义为 output artifact URI
 duration_ms
 status            # shadow | production | quarantine | void
 metadata          # JSON dict
@@ -53,7 +53,8 @@ metadata          # JSON dict
 
 ## DuckDB 视图
 
-`adapters/storage/duckdb.py` 在启动时执行 `CREATE OR REPLACE VIEW`：
+本地 parquet registry 可由 `adapters/storage/duckdb.py` 在启动时执行
+`CREATE OR REPLACE VIEW`：
 
 - `vw_manifests`：当前生效的 manifest（按 name+version 去重，取最新 registered）。
 - `vw_runs`：按 (kind, name, version, date) 汇总最近一次运行状态。
@@ -92,15 +93,17 @@ class RegistryWriter(Protocol):
 - 同一 name 可以有多个版本共存；下游通过 `version` 显式约束。
 - 不允许 `version="latest"`；不允许 patch 级写盘到同一目录。
 
-## 物化与 input hash
+## 物化与 input artifact
 
-每次 run 记录 `input_hashes`：所有输入 parquet 文件的内容 hash 与 (path, mtime, size)。读盘时 loader 自动算 hash；写盘 adapter 把 hash 写入产物元数据。
+每次 run 记录输入 artifact：文件后端记录文件 hash 与 URI；数据库后端记录
+partition/snapshot id、row count、checksum、写入 batch id 等。runner 不解析 URI，只通过
+`DataArtifactResolver` 与 adapter 提供的 metadata 写入 registry。
 
 复跑断言：(content_hash, input_hashes) 完全相同 → 输出 hash 必须相同。否则告警，触发 quarantine。
 
 ## 与其他模块的边界
 
-- registry 不读因子产物，只读 `events.parquet`。
+- registry 不读因子产物，只读事件日志。
 - runner 通过 `RegistryWriter` 写事件；不允许业务代码写。
 - evaluation summary 中状态变更通过 `promote/demote` API 完成，不直接改文件。
 

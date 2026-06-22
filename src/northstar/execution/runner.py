@@ -1,7 +1,7 @@
 """``BatchRunner`` — drive a factor or derived job through dates.
 
-Inner-core pure: no adapter imports. Path resolution + factor write go through
-``StoragePaths`` / ``FactorSink`` Protocols injected by the caller.
+Inner-core pure: no adapter imports. Data loading, artifact lookup, and factor
+write all go through Protocols injected by the caller.
 """
 
 from __future__ import annotations
@@ -18,11 +18,11 @@ import numpy as np
 
 from northstar.context.builder import ContextBuilder
 from northstar.core.calendar import Calendar
-from northstar.core.domain import DatasetKey, Frequency
+from northstar.core.domain import DatasetKey
 from northstar.core.errors import InsufficientLookbackError, NorthstarError, ShapeViolationError
 from northstar.core.universe import Universe
 from northstar.data.loader import DataLoader
-from northstar.data.storage import StoragePaths
+from northstar.data.storage import DataArtifactResolver, StoragePaths
 from northstar.data.write_meta import FactorSink, FileHasher, WriteMeta
 from northstar.derived.runner import DerivedRunner, DerivedStepResult
 from northstar.derived.sink import DerivedSink
@@ -54,8 +54,9 @@ class BatchRunner:
         context_builder: ContextBuilder,
         calendar: Calendar,
         registry: RegistryWriter,
-        paths: StoragePaths,
         factor_sink: FactorSink,
+        artifacts: DataArtifactResolver | None = None,
+        paths: StoragePaths | None = None,
         sink: DerivedSink | None = None,
         file_hasher: FileHasher | None = None,
         run_id: str | None = None,
@@ -65,7 +66,7 @@ class BatchRunner:
         self.context_builder = context_builder
         self.calendar = calendar
         self.registry = registry
-        self.paths = paths
+        self.artifacts = artifacts or paths
         self.factor_sink = factor_sink
         self.sink = sink
         self.file_hasher = file_hasher
@@ -108,7 +109,6 @@ class BatchRunner:
             date=d.isoformat(),
         )
         t0 = time.monotonic()
-        out_path = self.paths.factor_file(factor.name, factor.version, d, shadow=self.shadow)
         try:
             plan = self.context_builder.plan(factor, date=d, universe=universe)
             ctx = self.context_builder.build(plan)
@@ -132,7 +132,7 @@ class BatchRunner:
                 runner_id=self.run_id,
                 generated_at=datetime.now(tz=UTC),
             )
-            self.factor_sink.write_factor(
+            output_uri = self.factor_sink.write_factor(
                 name=factor.name,
                 version=factor.version,
                 date=d,
@@ -197,7 +197,7 @@ class BatchRunner:
             factor,
             date=d,
             status="shadow",
-            output_path=str(out_path),
+            output_path=output_uri,
             input_hashes=input_hashes,
             duration_ms=duration_ms,
             metadata={"values_hash": values_hash, "shape": list(arr.shape)},
@@ -205,7 +205,7 @@ class BatchRunner:
         return FactorStepResult(
             date=d,
             status="ok",
-            output_path=str(out_path),
+            output_path=output_uri,
             input_hashes=input_hashes,
             content_hash=factor.content_hash,
             duration_ms=duration_ms,
@@ -235,7 +235,7 @@ class BatchRunner:
             calendar=self.calendar,
             universe=universe,
             registry=self.registry,
-            paths=self.paths,
+            artifacts=self.artifacts,
             file_hasher=self.file_hasher,
             run_id=self.run_id,
         )
@@ -248,25 +248,32 @@ class BatchRunner:
             return ()
         hashes: list[str] = []
         for req in plan.intraday_requests:
-            path = self._resolve_path(req.key, plan.date)
-            if path is not None and path.exists():
-                hashes.append(self.file_hasher.hash_file(path))
+            artifact = self._artifact_for(req.key, plan.date)
+            if (
+                artifact is not None
+                and artifact.local_path is not None
+                and artifact.local_path.exists()
+            ):
+                hashes.append(self.file_hasher.hash_file(artifact.local_path))
         for spec in plan.daily_requests:
             for d in self.calendar.sessions_between(spec.start_date, spec.end_date):
-                path = self._resolve_path(spec.key, d, version=plan.factor.version)
-                if path is not None and path.exists():
-                    hashes.append(self.file_hasher.hash_file(path))
+                artifact = self._artifact_for(
+                    spec.key,
+                    d,
+                    version=plan.factor.version,
+                )
+                if (
+                    artifact is not None
+                    and artifact.local_path is not None
+                    and artifact.local_path.exists()
+                ):
+                    hashes.append(self.file_hasher.hash_file(artifact.local_path))
         return tuple(hashes)
 
-    def _resolve_path(self, key: DatasetKey, d: date, *, version: str | None = None):
-        if key.frequency.is_tick:
-            return self.paths.raw_tick(key, d)
-        if key.frequency.is_intraday and not key.frequency.is_tick:
-            return self.paths.raw_intraday(key, d)
-        if key.frequency == Frequency.D1:
-            # Derived daily datasets live under ``02_Derived/{ns}/v{ver}``.
-            return self.paths.derived_file(key, version or "1.0", d)
-        return None
+    def _artifact_for(self, key: DatasetKey, d: date, *, version: str | None = None):
+        if self.artifacts is None:
+            return None
+        return self.artifacts.artifact_for(key, d, version=version)
 
 
 def _values_hash(arr: np.ndarray) -> str:

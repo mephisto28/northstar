@@ -1,7 +1,8 @@
 """Derived runner: orchestrate one ``DerivedManifest`` across a date range.
 
-Pure inner-core: only Protocols + numpy. ``FileHasher`` is injected so the
-runner can stamp ``input_hashes`` on each step without importing any adapter.
+Pure inner-core: only Protocols + numpy. ``FileHasher`` is injected so
+file-backed adapters can stamp ``input_hashes`` without making the runner
+understand any concrete storage layout.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.data.loader import DataLoader
 from northstar.data.request import DataRequest
-from northstar.data.storage import StoragePaths
+from northstar.data.storage import DataArtifactResolver, StoragePaths
 from northstar.data.write_meta import FileHasher, WriteMeta
 from northstar.derived.sink import DerivedSink
 from northstar.observability.logging import bind_run_logger
@@ -51,7 +52,8 @@ class DerivedRunner:
         calendar: Calendar,
         universe: Universe,
         registry: RegistryWriter,
-        paths: StoragePaths,
+        artifacts: DataArtifactResolver | None = None,
+        paths: StoragePaths | None = None,
         file_hasher: FileHasher | None = None,
         run_id: str | None = None,
     ) -> None:
@@ -60,7 +62,7 @@ class DerivedRunner:
         self.calendar = calendar
         self.universe = universe
         self.registry = registry
-        self.paths = paths
+        self.artifacts = artifacts or paths
         self.file_hasher = file_hasher
         self.run_id = run_id or uuid.uuid4().hex
 
@@ -101,13 +103,22 @@ class DerivedRunner:
             manifest_version=manifest.version,
             date=d.isoformat(),
         )
-        out_path = self.paths.derived_file(manifest.output_key, manifest.version, d)
-        if out_path.exists() and not force:
+        output_artifact = self._artifact_for(
+            manifest.output_key,
+            d,
+            version=manifest.version,
+        )
+        if (
+            output_artifact is not None
+            and output_artifact.local_path is not None
+            and output_artifact.local_path.exists()
+            and not force
+        ):
             log.bind(event="derived_step_skip").info("output exists, skipping")
             return DerivedStepResult(
                 date=d,
                 status="skipped",
-                output_path=str(out_path),
+                output_path=output_artifact.uri,
                 content_hash=manifest.content_hash,
             )
 
@@ -122,7 +133,12 @@ class DerivedRunner:
             )
             row = self._normalize_row(row, manifest, d, payload["universe"])
             meta = self._build_meta(manifest, payload["input_hashes"])
-            self.sink.write(row, namespace=manifest.output_key, version=manifest.version, meta=meta)
+            output_uri = self.sink.write(
+                row,
+                namespace=manifest.output_key,
+                version=manifest.version,
+                meta=meta,
+            )
         except NorthstarError as exc:
             duration_ms = int((time.monotonic() - t0) * 1000)
             log.bind(event="derived_step_failed").error(f"failed: {exc}")
@@ -149,7 +165,7 @@ class DerivedRunner:
         return DerivedStepResult(
             date=d,
             status="ok",
-            output_path=str(out_path),
+            output_path=output_uri,
             input_hashes=tuple(payload["input_hashes"]),
             content_hash=manifest.content_hash,
             duration_ms=duration_ms,
@@ -170,11 +186,14 @@ class DerivedRunner:
             )
             panel = self.loader.load(req)
             bindings[dep.binding or key.dataset] = panel
-            # Hash the on-disk input file when a hasher is available. We resolve
-            # the canonical path via ``StoragePaths`` (Protocol) — no adapter import.
-            path = self._resolve_input_path(key, d)
-            if self.file_hasher is not None and path is not None and path.exists():
-                input_hashes.append(self.file_hasher.hash_file(path))
+            artifact = self._artifact_for(key, d)
+            if (
+                self.file_hasher is not None
+                and artifact is not None
+                and artifact.local_path is not None
+                and artifact.local_path.exists()
+            ):
+                input_hashes.append(self.file_hasher.hash_file(artifact.local_path))
         try:
             grid = self.calendar.intraday_grid(d, Frequency.M1)
             axis: TimeAxis | None = TimeAxis(
@@ -192,14 +211,16 @@ class DerivedRunner:
             "input_hashes": input_hashes,
         }
 
-    def _resolve_input_path(self, key: DatasetKey, d: date):
-        if key.frequency.is_tick:
-            return self.paths.raw_tick(key, d)
-        if key.frequency.is_intraday and not key.frequency.is_tick:
-            return self.paths.raw_intraday(key, d)
-        if key.frequency == Frequency.D1:
-            return self.paths.raw_daily(key, d)
-        return None
+    def _artifact_for(
+        self,
+        key: DatasetKey,
+        d: date,
+        *,
+        version: str | None = None,
+    ):
+        if self.artifacts is None:
+            return None
+        return self.artifacts.artifact_for(key, d, version=version)
 
     def _normalize_row(
         self,

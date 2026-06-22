@@ -10,7 +10,7 @@ from northstar.data.schemas import (
     SchemaRegistry,
     global_registry,
 )
-from northstar.data.storage import StoragePaths
+from northstar.data.storage import DataArtifactResolver, StorageArtifact, StoragePaths
 from northstar.data.validation import (
     validate_dtype,
     validate_panel_against_schema,
@@ -21,11 +21,13 @@ from northstar.data.write_meta import FactorSink, FileHasher, WriteMeta
 __all__ = [
     "DataLoader",
     "DataRequest",
+    "DataArtifactResolver",
     "DatasetSchema",
     "FactorSink",
     "FieldSchema",
     "FileHasher",
     "SchemaRegistry",
+    "StorageArtifact",
     "StoragePaths",
     "WriteMeta",
     "global_registry",

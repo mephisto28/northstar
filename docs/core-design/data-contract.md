@@ -63,9 +63,9 @@ class DataLoader(Protocol):
 强制约定：
 
 - `load` 必须返回 `DensePanel`；不返回 pandas，不返回 indexed 容器。
-- `save` 由具体 adapter 决定写盘格式；上层不感知。
+- `save` 只用于通用面板写入或测试；生产写入优先通过 `DerivedSink` / `FactorSink`。
 - loader 必须在 load/save 前后做基础校验：dtype 与 schema 一致、`(datetime, instrument)` 唯一、字段集合不超出 schema、TimeAxis 完整。
-- `list_available_dates` 用于 incremental backfill；必须 O(目录扫描) 内完成。
+- `list_available_dates` 用于 incremental backfill；文件后端可目录扫描，数据库后端应走分区或元数据查询。
 
 ## 多请求装载
 
@@ -84,7 +84,7 @@ class DataLoader(Protocol):
 ## 与其他模块的边界
 
 - `data/` 模块只声明 Protocol 与 dataclass；不能 import `core/data_structures` 以外的运行时代码。
-- 具体存储（parquet/duckdb/clickhouse）实现在 `adapters/storage/<backend>.py`，并在启动时通过 `LoaderFactory` 注册到全局。
+- 具体存储（parquet/clickhouse/mysql）实现在 `adapters/storage/<backend>.py`，并在启动时通过 loader、sink 和 `DataArtifactResolver` 注入。
 - AI 增加新数据集：先改 schema 文件、再写 adapter（如果是新介质）、再让 derived/factor 引用。
 
 ## 未来扩展点

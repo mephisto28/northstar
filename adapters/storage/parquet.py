@@ -300,7 +300,7 @@ class ParquetFactorSink:
         values: np.ndarray,
         meta: WriteMeta,
         shadow: bool,
-    ) -> Path:
+    ) -> str:
         n_t = axis.size
         n_i = len(universe)
         if values.shape == (n_i,):
@@ -320,7 +320,7 @@ class ParquetFactorSink:
         )
         path = self.root.factor_file(name, version, date, shadow=shadow)
         _atomic_write_parquet(table, path, meta=meta.to_dict())
-        return path
+        return path.as_uri()
 
 
 class ParquetDerivedSink(DerivedSink):
@@ -344,7 +344,7 @@ class ParquetDerivedSink(DerivedSink):
         namespace: DatasetKey,
         version: str,
         meta: WriteMeta | None = None,
-    ) -> None:
+    ) -> str:
         path = self.root.derived_file(namespace, version, row.date)
         ts = np.array(
             [np.datetime64(row.date, "ns")] * len(row.instruments),
@@ -358,6 +358,7 @@ class ParquetDerivedSink(DerivedSink):
             cols[fname] = pa.array(row.values[fi], type=pa.float64())
         table = pa.table(cols)
         _atomic_write_parquet(table, path, meta=meta.to_dict() if meta else None)
+        return path.as_uri()
 
     def read(
         self,

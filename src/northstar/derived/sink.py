@@ -29,7 +29,7 @@ class DerivedSink(Protocol):
         namespace: DatasetKey,
         version: str,
         meta: WriteMeta | None = None,
-    ) -> None: ...
+    ) -> str: ...
 
     def read(
         self,
@@ -54,9 +54,10 @@ class InMemoryDerivedSink:
         namespace: DatasetKey,
         version: str,
         meta: WriteMeta | None = None,
-    ) -> None:
+    ) -> str:
         del meta
         self._store[(namespace.namespace, version, row.date)] = row
+        return f"memory://derived/{namespace.namespace}/v{version}/{row.date.isoformat()}"
 
     def read(
         self,

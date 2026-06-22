@@ -1,9 +1,11 @@
 #!/usr/bin/env python
 """Seed deterministic synthetic minute-bar fixtures for the demo walkthrough.
 
-Writes parquet files under
+Writes local demo parquet files under
 ``{data_root}/01_Raw/03_Intraday/1m/quotation/{date}.parquet`` for the demo
-universe + a corresponding ``01_Raw/01_Daily/quotation`` summary.
+universe + a transitional ``01_Raw/01_Daily/quotation`` summary. Production
+daily assets are database-backed; this script exists to keep the local e2e
+fixture self-contained.
 """
 
 from __future__ import annotations

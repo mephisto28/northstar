@@ -1,11 +1,15 @@
-"""Storage path interface — implementations live in adapters.
+"""Storage artifact interfaces — implementations live in adapters.
 
-Inner core defines the *shape* of an on-disk layout; adapters implement it.
-This keeps ``src/northstar`` free of any path/IO concerns.
+The inner core names logical data artifacts and records lineage; adapters
+decide whether an artifact is a local parquet file, a ClickHouse partition, a
+MySQL table range, or another backend. Local file paths are optional metadata,
+not part of the core storage contract.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Protocol
@@ -13,8 +17,34 @@ from typing import Protocol
 from northstar.core.domain import DatasetKey
 
 
-class StoragePaths(Protocol):
-    """Resolve disk paths for every dataset family."""
+@dataclass(frozen=True, slots=True)
+class StorageArtifact:
+    """A materialized logical artifact."""
+
+    uri: str
+    local_path: Path | None = None
+    metadata: Mapping[str, str] = field(default_factory=dict)
+
+
+class DataArtifactResolver(Protocol):
+    """Resolve a logical dataset/date/version to a materialized artifact."""
+
+    def artifact_for(
+        self,
+        key: DatasetKey,
+        d: date,
+        *,
+        version: str | None = None,
+    ) -> StorageArtifact | None: ...
+
+
+class StoragePaths(DataArtifactResolver, Protocol):
+    """Compatibility interface for the current local parquet adapter.
+
+    New core code should prefer ``DataArtifactResolver``. These path methods
+    remain adapter-facing until file-only CLI utilities have backend-neutral
+    sinks/loaders.
+    """
 
     @property
     def root(self) -> Path: ...

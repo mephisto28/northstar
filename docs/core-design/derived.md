@@ -102,7 +102,7 @@ runner 在初始化时选定 sink，compute 函数对此透明。
 ## 与其他模块的边界
 
 - `src/northstar/derived/` 不直接 import `factors/` 或 `evaluation/`。
-- 派生产物不允许写盘超出 `02_Derived/` 目录之外。
+- 派生产物必须通过 `DerivedSink` 写入，返回 artifact URI；核心层不关心目录或表名。
 - `apps/batch/derive_*.py` 是入口；具体计算逻辑必须放在 `src/northstar/derived/` 或下属模块里。
 
 ## 测试要求

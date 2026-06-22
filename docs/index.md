@@ -12,7 +12,7 @@ Northstar 项目的全部设计文档入口。所有规范文件保持中文、�
 
 - [domain.md](core-design/domain.md)：领域模型（`DatasetKey`、`Frequency`、`EntityType`、`Calendar`、`Universe`、`TimeAxis`、`DensePanel`）。所有模块共用。
 - [data-contract.md](core-design/data-contract.md)：数据契约层（`SchemaRegistry`、`FieldSchema`、`DatasetSchema`、`DataRequest`、`DataLoader` Protocol）。
-- [storage.md](core-design/storage.md)：磁盘布局与命名规则（raw、derived、factors、registry 各类目录），DuckDB 视图。
+- [storage.md](core-design/storage.md)：存储接口、artifact URI、loader/sink 边界和后端路由原则。
 - [derived.md](core-design/derived.md)：tick→daily 派生作业框架，`@derived` 装饰器、`DerivedSink` Protocol。
 - [factor.md](core-design/factor.md)：因子声明与生命周期，`@factor` 装饰器、`DailyDep` / `FactorDep` / `IntradayDep`、DSL 糖。
 - [context.md](core-design/context.md)：`ContextBuilder` 的依赖求解、daily 缓存、命名参数注入策略。
@@ -38,7 +38,9 @@ Northstar 项目的全部设计文档入口。所有规范文件保持中文、�
 
 ## 数据资产（databases/）
 
-- [files.md](databases/files.md)：本地 parquet 数据根目录、旧数据迁入位置、标准目录和命名规则。
+- [files.md](databases/files.md)：filesystem / 对象存储的目录、命名、旧文件暂存和本地 demo parquet 约定。
+- [clickhouse.md](databases/clickhouse.md)：ClickHouse 承载日频面板、日频派生、日内聚合的表结构与读写映射。
+- [mysql.md](databases/mysql.md)：MySQL 承载低频元数据、dataset manifest、instrument master 和任务状态。
 
 ## 写文档约束
 
