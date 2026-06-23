@@ -9,7 +9,7 @@ import pytest
 
 from northstar.core.calendar import Calendar
 from northstar.core.domain import Frequency
-from northstar.core.panel import DensePanel
+from northstar.core.panel import PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.evaluation.ic import compute_ic, pearson_ic, spearman_ic
 from northstar.evaluation.panel import build_factor_panel
@@ -62,7 +62,7 @@ class TestFactorPanelLabel:
         axis = TimeAxis(tz=cal.tz, session=cal.session_def, freq=Frequency.D1, timestamps=ts)
         # Factor: arbitrary, same shape (1,N,T) as panel.
         f_values = np.zeros((1, 2, len(dates)))
-        factor_panel = DensePanel.from_arrays(
+        factor_panel = PanelBlockDense.from_arrays(
             f_values,
             fields=("value",),
             instruments=("a", "b"),
@@ -71,7 +71,7 @@ class TestFactorPanelLabel:
         # Prices: 100, 110, 121, 133, ... (10% returns each step).
         closes = np.array([[100.0 * (1.1**i) for i in range(len(dates))],
                            [50.0 * (1.05**i) for i in range(len(dates))]])
-        price_panel = DensePanel.from_arrays(
+        price_panel = PanelBlockDense.from_arrays(
             closes[np.newaxis, :, :],
             fields=("close",),
             instruments=("a", "b"),
@@ -104,8 +104,8 @@ class TestSummary:
         # Factor 1d × 3 instruments × 2 dates.
         f = np.array([[[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]]])
         l = np.array([[[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]]])
-        fpanel = DensePanel.from_arrays(f, fields=("value",), instruments=("a", "b", "c"), axis=axis)
-        lpanel = DensePanel.from_arrays(l, fields=("forward_return_1",), instruments=("a", "b", "c"), axis=axis)
+        fpanel = PanelBlockDense.from_arrays(f, fields=("value",), instruments=("a", "b", "c"), axis=axis)
+        lpanel = PanelBlockDense.from_arrays(l, fields=("forward_return_1",), instruments=("a", "b", "c"), axis=axis)
         from northstar.evaluation.panel import FactorPanel
 
         fp = FactorPanel(name="x", version="1.0", panel=fpanel, label=lpanel, meta={"horizon": 1})

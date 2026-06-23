@@ -13,7 +13,7 @@ from northstar.context.builder import ContextBuilder
 from northstar.core.calendar import Calendar
 from northstar.core.domain import DatasetKey, Frequency
 from northstar.core.errors import InsufficientLookbackError
-from northstar.core.panel import DensePanel
+from northstar.core.panel import PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.data.request import DataRequest
@@ -55,20 +55,20 @@ class _FakeLoader:
         self._dates = dates
         self._axis = TimeAxis(tz=cal.tz, session=cal.session_def, freq=Frequency.D1, timestamps=ts)
         self._values = np.arange(len(dates), dtype=np.float64).reshape(1, 1, -1)
-        self._panel = DensePanel.from_arrays(
+        self._panel = PanelBlockDense.from_arrays(
             self._values,
             fields=("x",),
             instruments=("a",),
             axis=self._axis,
         )
 
-    def load(self, req: DataRequest) -> DensePanel:
+    def load(self, req: DataRequest) -> PanelBlockDense:
         self.calls.append(req)
         start, end = req.date_range
         mask = (self._axis.timestamps.astype("datetime64[D]") >= np.datetime64(start, "D")) & (
             self._axis.timestamps.astype("datetime64[D]") <= np.datetime64(end, "D")
         )
-        return DensePanel.from_arrays(
+        return PanelBlockDense.from_arrays(
             self._values[:, :, mask],
             fields=("x",),
             instruments=("a",),

@@ -21,7 +21,7 @@ from northstar.context.plan import BindingSpec, ContextPlan, DailyRequestSpec
 from northstar.core.calendar import Calendar
 from northstar.core.domain import DatasetKey, Frequency
 from northstar.core.errors import InsufficientLookbackError
-from northstar.core.panel import DailyWindow, DensePanel
+from northstar.core.panel import DailyWindow, PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.data.loader import DataLoader
@@ -33,9 +33,9 @@ from northstar.registry.manifest import FactorManifest
 @dataclass(frozen=True, slots=True)
 class FactorContext:
     plan: ContextPlan
-    intraday_panels: Mapping[str, DensePanel]
+    intraday_panels: Mapping[str, PanelBlockDense]
     daily_windows: Mapping[str, DailyWindow]
-    factor_windows: Mapping[str, DensePanel]
+    factor_windows: Mapping[str, PanelBlockDense]
     axis: TimeAxis
     universe: Universe
 
@@ -162,7 +162,7 @@ class ContextBuilder:
 
     def build(self, plan: ContextPlan) -> FactorContext:
         # 1. Intraday panels.
-        intraday: dict[str, DensePanel] = {}
+        intraday: dict[str, PanelBlockDense] = {}
         for req in plan.intraday_requests:
             panel = self.loader.load(req)
             # Map by source namespace -> binding name.

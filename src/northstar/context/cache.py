@@ -10,7 +10,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date
 
-from northstar.core.panel import DensePanel
+from northstar.core.panel import PanelBlockDense
 from northstar.data.loader import DataLoader
 from northstar.data.request import DataRequest
 
@@ -21,12 +21,12 @@ class _CacheKey:
 
 
 class DailyCache:
-    """Cache one ``DensePanel`` per namespace; widened on demand."""
+    """Cache one ``PanelBlockDense`` per namespace; widened on demand."""
 
     def __init__(self, loader: DataLoader, *, max_entries: int = 16) -> None:
         self._loader = loader
         self._max = max_entries
-        self._store: OrderedDict[str, DensePanel] = OrderedDict()
+        self._store: OrderedDict[str, PanelBlockDense] = OrderedDict()
 
     def get(
         self,
@@ -36,7 +36,7 @@ class DailyCache:
         start: date,
         end: date,
         instruments: tuple[str, ...] | None,
-    ) -> DensePanel:
+    ) -> PanelBlockDense:
         ns = key.namespace
         if ns in self._store:
             cached = self._store[ns]

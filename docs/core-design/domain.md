@@ -77,13 +77,22 @@ class TimeAxis:
 
 约定：`timestamps` 严格递增、唯一、含 tz 偏移。
 
-## DensePanel
+## PanelBlockIndexed / PanelBlockDense
 
-进程内唯一面板容器。
+当前代码落地为双表示：
+
+- `PanelBlockIndexed`: pandas `DataFrame`，`MultiIndex(datetime, instrument)`，
+  columns 为字段。它是 parquet / ClickHouse adapter 的高速 I/O 表示，也用于列裁剪、
+  标的过滤、join 和诊断。
+- `PanelBlockDense`: numpy `(F, N, T)`，是因子、派生、评估的计算表示。pandas indexed
+  block 到 dense panel 的转换走 `PanelBlockDense.from_indexed/from_dataframe`，优先使用
+  numba kernel 进行填充。
+
+计算侧仍以 `PanelBlockDense` 为默认边界；pandas 不进入因子 compute 参数。
 
 ```python
 @dataclass(frozen=True, slots=True)
-class DensePanel:
+class PanelBlockDense:
     data: np.ndarray               # (F, N, T)
     fields: tuple[str, ...]
     instruments: tuple[str, ...]   # 与 Universe.instruments 对齐
@@ -95,15 +104,16 @@ class DensePanel:
 
 - shape 严格为 `(F, N, T)`，即字段、标的、时间。
 - dtype 优先 float64；分类字段独立通道。
-- 不允许 pandas 在容器内部存在；与 pandas 互转走 `DensePanel.from_arrow` / `to_arrow` 与 polars。
-- 任何切片返回新的 DensePanel，原对象不变。
+- pandas 只存在于 `PanelBlockIndexed` 和 adapter I/O 边界；dense compute 容器内部不保存 pandas 对象。
+- 与 pandas 互转走 `PanelBlockDense.from_dataframe` / `from_indexed` / `to_dataframe`。
+- 任何切片返回新的 PanelBlockDense，原对象不变。
 
 ## DailyWindow / IntradayPanel / TickPanel
 
-派生自 DensePanel 的语义包装：
+派生自 PanelBlockDense 的语义包装：
 
 - `DailyWindow`: shape `(W, N)`，W 为窗口长度，单字段视图，便于 compute 直接使用。
-- `IntradayPanel`: 单日的 DensePanel，axis.freq 为日内频率。
+- `IntradayPanel`: 单日的 PanelBlockDense，axis.freq 为日内频率。
 - `TickPanel`: 单日 tick 数据，按 instrument 切片表，列含 bid/ask/quantity 等。
 
 ## 命名约束

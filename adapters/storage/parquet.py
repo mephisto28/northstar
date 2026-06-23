@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
@@ -21,7 +22,7 @@ from adapters.storage.pathing import DataRoot
 from northstar.core.calendar import Calendar
 from northstar.core.domain import DatasetKey, Frequency
 from northstar.core.errors import DataContractError
-from northstar.core.panel import DailyRow, DensePanel
+from northstar.core.panel import DailyRow, PanelBlockDense, PanelBlockIndexed
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.data.request import DataRequest
@@ -48,77 +49,79 @@ def _atomic_write_parquet(
             merged[k.encode("utf-8")] = v.encode("utf-8")
         table = table.replace_schema_metadata(merged)
     tmp = target.with_suffix(target.suffix + ".tmp")
-    pq.write_table(table, tmp, compression="zstd")
+    pq.write_table(table, tmp, compression="zstd")  # type: ignore[no-untyped-call]
     os.replace(tmp, target)
+
+
+def _atomic_write_parquet_frame(
+    df: pd.DataFrame,
+    target: Path,
+    *,
+    meta: Mapping[str, str] | None = None,
+) -> None:
+    table = pa.Table.from_pandas(df, preserve_index=False)
+    _atomic_write_parquet(table, target, meta=meta)
 
 
 # ---- panel <-> table conversion --------------------------------------------
 
 
-def _panel_to_table(panel: DensePanel) -> pa.Table:
-    n_t = panel.n_timestamps
-    n_i = panel.n_instruments
-    if n_t == 0 or n_i == 0:
-        cols: dict[str, pa.Array] = {
-            _TS_COL: pa.array([], type=pa.timestamp("ns")),
-            _INST_COL: pa.array([], type=pa.string()),
-        }
-        for f in panel.fields:
-            cols[f] = pa.array([], type=pa.float64())
-        return pa.table(cols)
-    ts_repeated = np.repeat(panel.axis.timestamps, n_i)
-    inst_tiled = np.tile(np.asarray(panel.instruments, dtype=object), n_t)
-    cols = {
-        _TS_COL: pa.array(ts_repeated),
-        _INST_COL: pa.array(inst_tiled.tolist(), type=pa.string()),
-    }
-    for fi, fname in enumerate(panel.fields):
-        flat = panel.data[fi].T.reshape(-1)
-        cols[fname] = pa.array(flat, type=pa.float64())
-    return pa.table(cols)
+def _panel_to_dataframe(panel: PanelBlockDense, *, drop_all_nan: bool = False) -> pd.DataFrame:
+    return panel.to_dataframe(drop_all_nan=drop_all_nan).reset_index()
 
 
-def _table_to_panel(
-    table: pa.Table,
+def _dataframe_to_panel(
+    df: pd.DataFrame,
     *,
     axis: TimeAxis,
     expected_fields: tuple[str, ...] | None,
     instruments: tuple[str, ...] | None,
     metadata: Mapping[str, Any],
-) -> DensePanel:
-    available = [c for c in table.column_names if c not in {_TS_COL, _INST_COL}]
+) -> PanelBlockDense:
+    available = [c for c in df.columns if c not in {_TS_COL, _INST_COL}]
     fields = tuple(expected_fields) if expected_fields else tuple(available)
     for f in fields:
         if f not in available:
-            raise DataContractError(f"field {f!r} missing from parquet table")
-    df = {col: table[col].to_numpy(zero_copy_only=False) for col in table.column_names}
-    timestamps = df[_TS_COL]
-    inst_arr = np.asarray(df[_INST_COL])
+            raise DataContractError(f"field {f!r} missing from parquet data")
     if instruments is None:
-        uniq = sorted(set(inst_arr.tolist()))
-        instruments = tuple(uniq)
-    inst_index = {code: i for i, code in enumerate(instruments)}
-    n = len(instruments)
-    t = axis.size
-    data = np.full((len(fields), n, t), np.nan, dtype=np.float64)
-    ts_idx = np.searchsorted(axis.timestamps, timestamps)
-    valid_rows = ts_idx < axis.size
-    valid_rows &= np.asarray(axis.timestamps[np.clip(ts_idx, 0, axis.size - 1)] == timestamps)
-    for fi, fname in enumerate(fields):
-        col = df[fname].astype(np.float64, copy=False)
-        for r in np.flatnonzero(valid_rows):
-            inst = inst_arr[r]
-            j = inst_index.get(inst)
-            if j is None:
-                continue
-            data[fi, j, ts_idx[r]] = col[r]
-    return DensePanel.from_arrays(
-        data,
-        fields=fields,
-        instruments=tuple(instruments),
-        axis=axis,
-        metadata=dict(metadata),
+        instruments = tuple(sorted(df[_INST_COL].astype(str).unique().tolist()))
+    try:
+        return PanelBlockDense.from_dataframe(
+            df.loc[:, [_TS_COL, _INST_COL, *fields]],
+            axis=axis,
+            fields=fields,
+            instruments=instruments,
+            metadata=dict(metadata),
+        )
+    except (KeyError, ValueError) as exc:
+        raise DataContractError(str(exc)) from exc
+
+
+def _read_parquet_frame(path: Path, *, columns: list[str]) -> pd.DataFrame:
+    try:
+        return pd.read_parquet(
+            str(path),
+            engine="pyarrow",
+            columns=columns,
+            to_pandas_kwargs={},
+        )
+    except Exception as exc:
+        raise DataContractError(f"failed reading {path}: {exc}") from exc
+
+
+def _daily_row_to_dataframe(row: DailyRow) -> pd.DataFrame:
+    df = pd.DataFrame(
+        {
+            _TS_COL: np.array(
+                [np.datetime64(row.date, "ns")] * len(row.instruments),
+                dtype="datetime64[ns]",
+            ),
+            _INST_COL: list(row.instruments),
+        }
     )
+    for fi, fname in enumerate(row.fields):
+        df[fname] = row.values[fi].astype(np.float64, copy=False)
+    return df
 
 
 # ---- loader ----------------------------------------------------------------
@@ -159,9 +162,10 @@ class ParquetDataLoader:
             return self.root.raw_intraday(key, d)
         return self.root.raw_daily(key, d)
 
-    def load(self, request: DataRequest) -> DensePanel:
+    def load(self, request: DataRequest) -> PanelBlockDense:
         schema = self.registry.require(request.key)
         fields = request.fields or tuple(schema.field_names)
+        dates: tuple[date, ...]
         if request.is_single_day:
             assert request.date is not None
             dates = (request.date,)
@@ -178,21 +182,21 @@ class ParquetDataLoader:
             freq=request.key.frequency,
             timestamps=timestamps,
         )
-        tables: list[pa.Table] = []
+        frames: list[pd.DataFrame] = []
         for d in dates:
             path = self._resolve_path(request.key, d)
             if not path.exists():
                 raise DataContractError(f"missing data file: {path}")
-            t = pq.read_table(path)
-            cols = [_TS_COL, _INST_COL] + [c for c in fields if c in t.column_names]
-            tables.append(t.select(cols))
-        merged = pa.concat_tables(tables) if len(tables) > 1 else tables[0]
+            frame = _read_parquet_frame(path, columns=[_TS_COL, _INST_COL, *fields])
+            if request.instruments is not None:
+                frame = frame[frame[_INST_COL].isin(request.instruments)]
+            frames.append(frame)
+        merged = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
 
         instruments = request.instruments
         if instruments is None:
-            inst_arr = merged[_INST_COL].to_numpy(zero_copy_only=False)
-            instruments = tuple(sorted(set(inst_arr.tolist())))
-        return _table_to_panel(
+            instruments = tuple(sorted(merged[_INST_COL].astype(str).unique().tolist()))
+        return _dataframe_to_panel(
             merged,
             axis=axis,
             expected_fields=fields,
@@ -202,9 +206,36 @@ class ParquetDataLoader:
             },
         )
 
+    def load_frame(self, request: DataRequest) -> PanelBlockIndexed:
+        """Load parquet data as pandas indexed panel without dense conversion."""
+        schema = self.registry.require(request.key)
+        fields = request.fields or tuple(schema.field_names)
+        dates: tuple[date, ...]
+        if request.is_single_day:
+            assert request.date is not None
+            dates = (request.date,)
+        else:
+            start, end = request.date_range
+            dates = self.calendar.sessions_between(start, end)
+        if not dates:
+            empty_index = pd.MultiIndex.from_arrays([[], []], names=[_TS_COL, _INST_COL])
+            return PanelBlockIndexed(pd.DataFrame(index=empty_index, columns=list(fields)))
+
+        frames: list[pd.DataFrame] = []
+        for d in dates:
+            path = self._resolve_path(request.key, d)
+            if not path.exists():
+                raise DataContractError(f"missing data file: {path}")
+            frame = _read_parquet_frame(path, columns=[_TS_COL, _INST_COL, *fields])
+            if request.instruments is not None:
+                frame = frame[frame[_INST_COL].isin(request.instruments)]
+            frames.append(frame)
+        merged = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
+        return PanelBlockIndexed.from_dataframe(merged, src=request.key.name)
+
     def save(
         self,
-        panel: DensePanel,
+        panel: PanelBlockDense,
         *,
         key: DatasetKey,
         date: date,
@@ -219,8 +250,26 @@ class ParquetDataLoader:
         path = self._resolve_path(key, date)
         if path.exists() and not overwrite:
             raise DataContractError(f"file exists and overwrite=False: {path}")
-        table = _panel_to_table(panel)
-        _atomic_write_parquet(table, path)
+        _atomic_write_parquet_frame(_panel_to_dataframe(panel), path)
+
+    def save_frame(
+        self,
+        frame: PanelBlockIndexed,
+        *,
+        key: DatasetKey,
+        date: date,
+        overwrite: bool = False,
+    ) -> None:
+        schema = self.registry.require(key)
+        for f in frame.fields:
+            if not schema.has_field(f):
+                raise DataContractError(
+                    f"frame field {f!r} not in schema {schema.key.name}"
+                )
+        path = self._resolve_path(key, date)
+        if path.exists() and not overwrite:
+            raise DataContractError(f"file exists and overwrite=False: {path}")
+        _atomic_write_parquet_frame(frame.data.reset_index(), path)
 
     def list_available_dates(self, request: DataRequest) -> tuple[date, ...]:
         key = request.key
@@ -264,14 +313,14 @@ class ParquetDataLoader:
         parts = [self.calendar.intraday_grid(d, key.frequency) for d in dates]
         return np.concatenate(parts) if parts else np.array([], dtype="datetime64[ns]")
 
-    def _empty_panel(self, request: DataRequest, fields: tuple[str, ...]) -> DensePanel:
+    def _empty_panel(self, request: DataRequest, fields: tuple[str, ...]) -> PanelBlockDense:
         axis = TimeAxis(
             tz=self.calendar.tz,
             session=self.calendar.session_def,
             freq=request.key.frequency,
             timestamps=np.array([], dtype="datetime64[ns]"),
         )
-        return DensePanel.from_arrays(
+        return PanelBlockDense.from_arrays(
             np.empty((len(fields), 0, 0), dtype=np.float64),
             fields=fields,
             instruments=(),
@@ -309,17 +358,15 @@ class ParquetFactorSink:
             raise DataContractError(
                 f"factor {name}: expected (T,N)=({n_t},{n_i}), got {values.shape}"
             )
-        ts_repeated = np.repeat(axis.timestamps, n_i)
-        inst_tiled = np.tile(np.asarray(universe.instruments, dtype=object), n_t)
-        table = pa.table(
+        df = pd.DataFrame(
             {
-                "datetime": pa.array(ts_repeated),
-                "instrument": pa.array(inst_tiled.tolist(), type=pa.string()),
-                "value": pa.array(values.reshape(-1), type=pa.float64()),
+                "datetime": np.repeat(axis.timestamps, n_i),
+                "instrument": np.tile(np.asarray(universe.instruments, dtype=object), n_t),
+                "value": values.reshape(-1).astype(np.float64, copy=False),
             }
         )
         path = self.root.factor_file(name, version, date, shadow=shadow)
-        _atomic_write_parquet(table, path, meta=meta.to_dict())
+        _atomic_write_parquet_frame(df, path, meta=meta.to_dict())
         return path.as_uri()
 
 
@@ -346,18 +393,11 @@ class ParquetDerivedSink(DerivedSink):
         meta: WriteMeta | None = None,
     ) -> str:
         path = self.root.derived_file(namespace, version, row.date)
-        ts = np.array(
-            [np.datetime64(row.date, "ns")] * len(row.instruments),
-            dtype="datetime64[ns]",
+        _atomic_write_parquet_frame(
+            _daily_row_to_dataframe(row),
+            path,
+            meta=meta.to_dict() if meta else None,
         )
-        cols: dict[str, pa.Array] = {
-            "datetime": pa.array(ts),
-            "instrument": pa.array(list(row.instruments), type=pa.string()),
-        }
-        for fi, fname in enumerate(row.fields):
-            cols[fname] = pa.array(row.values[fi], type=pa.float64())
-        table = pa.table(cols)
-        _atomic_write_parquet(table, path, meta=meta.to_dict() if meta else None)
         return path.as_uri()
 
     def read(
@@ -367,7 +407,7 @@ class ParquetDerivedSink(DerivedSink):
         *,
         start: date,
         end: date,
-    ) -> DensePanel:
+    ) -> PanelBlockDense:
         self.loader.configure_derived_version(namespace.namespace, version)
         req = DataRequest(key=namespace, start_date=start, end_date=end)
         return self.loader.load(req)

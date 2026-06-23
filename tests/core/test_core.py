@@ -2,22 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from northstar.core import (
     Calendar,
     DatasetKey,
-    DensePanel,
     EntityType,
     Frequency,
-    Session,
+    PanelBlockDense,
+    PanelBlockIndexed,
     TimeAxis,
     Universe,
 )
-
 
 # ---- DatasetKey -------------------------------------------------------------
 
@@ -128,15 +128,15 @@ class TestTimeAxis:
         assert sub.timestamps[0] == axis.timestamps[1]
 
 
-# ---- DensePanel -------------------------------------------------------------
+# ---- PanelBlockDense -------------------------------------------------------
 
-class TestDensePanel:
-    def _panel(self) -> DensePanel:
+class TestPanelBlockDense:
+    def _panel(self) -> PanelBlockDense:
         cal = Calendar.a_share()
         ts = cal.intraday_grid(date(2024, 1, 2), Frequency.M1)
         axis = TimeAxis(tz=cal.tz, session=cal.session_def, freq=Frequency.M1, timestamps=ts)
         data = np.arange(2 * 3 * axis.size, dtype=np.float64).reshape(2, 3, axis.size)
-        return DensePanel.from_arrays(
+        return PanelBlockDense.from_arrays(
             data,
             fields=("close", "volume"),
             instruments=("a", "b", "c"),
@@ -165,9 +165,47 @@ class TestDensePanel:
         ts = cal.intraday_grid(date(2024, 1, 2), Frequency.M1)
         axis = TimeAxis(tz=cal.tz, session=cal.session_def, freq=Frequency.M1, timestamps=ts)
         with pytest.raises(ValueError):
-            DensePanel.from_arrays(
+            PanelBlockDense.from_arrays(
                 np.zeros((2, 1, axis.size)),
                 fields=("x", "x"),
                 instruments=("a",),
                 axis=axis,
             )
+
+    def test_from_indexed_roundtrip(self) -> None:
+        cal = Calendar.a_share()
+        ts = cal.intraday_grid(date(2024, 1, 2), Frequency.M1)[:2]
+        axis = TimeAxis(tz=cal.tz, session=cal.session_def, freq=Frequency.M1, timestamps=ts)
+        df = pd.DataFrame(
+            {
+                "datetime": [ts[0], ts[0], ts[1], ts[1]],
+                "instrument": ["b", "a", "b", "a"],
+                "close": [2.0, 1.0, 4.0, 3.0],
+                "volume": [20.0, 10.0, 40.0, 30.0],
+            }
+        )
+        panel = PanelBlockDense.from_dataframe(
+            df,
+            axis=axis,
+            fields=("close", "volume"),
+            instruments=("a", "b"),
+        )
+        assert panel.field("close").tolist() == [[1.0, 3.0], [2.0, 4.0]]
+
+        out = panel.to_dataframe()
+        assert out.loc[(ts[1], "a"), "volume"] == 30.0
+
+    def test_indexed_duplicate_rows_rejected(self) -> None:
+        cal = Calendar.a_share()
+        ts = cal.intraday_grid(date(2024, 1, 2), Frequency.M1)[:1]
+        axis = TimeAxis(tz=cal.tz, session=cal.session_def, freq=Frequency.M1, timestamps=ts)
+        df = pd.DataFrame(
+            {
+                "datetime": [ts[0], ts[0]],
+                "instrument": ["a", "a"],
+                "close": [1.0, 2.0],
+            }
+        )
+        block = PanelBlockIndexed.from_dataframe(df)
+        with pytest.raises(ValueError):
+            PanelBlockDense.from_indexed(block, axis=axis, fields=("close",), instruments=("a",))

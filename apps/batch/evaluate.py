@@ -45,7 +45,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _load_factor_panel(ctx, name: str, version: str, start: date, end: date, shadow: bool):
     from northstar.core.domain import Frequency
-    from northstar.core.panel import DensePanel
+    from northstar.core.panel import PanelBlockDense
     from northstar.core.timeaxis import TimeAxis
 
     dates = ctx.calendar.sessions_between(start, end)
@@ -80,7 +80,7 @@ def _load_factor_panel(ctx, name: str, version: str, start: date, end: date, sha
         freq=Frequency.M1,
         timestamps=unique_ts,
     )
-    return DensePanel.from_arrays(
+    return PanelBlockDense.from_arrays(
         arr,
         fields=("value",),
         instruments=instruments,
@@ -150,7 +150,7 @@ def _daily_average(factor_panel):
     import numpy as np
 
     from northstar.core.domain import Frequency
-    from northstar.core.panel import DensePanel
+    from northstar.core.panel import PanelBlockDense
     from northstar.core.timeaxis import TimeAxis
 
     ts = factor_panel.axis.timestamps
@@ -169,7 +169,7 @@ def _daily_average(factor_panel):
         freq=Frequency.D1,
         timestamps=unique_days.astype("datetime64[ns]"),
     )
-    return DensePanel.from_arrays(
+    return PanelBlockDense.from_arrays(
         out,
         fields=("value",),
         instruments=factor_panel.instruments,

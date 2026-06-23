@@ -23,7 +23,7 @@
 
 ```python
 class DataLoader(Protocol):
-    def load(self, request: DataRequest) -> DensePanel: ...
+    def load(self, request: DataRequest) -> PanelBlockDense: ...
     def list_available_dates(self, request: DataRequest) -> tuple[date, ...]: ...
 ```
 
@@ -37,7 +37,9 @@ class DataLoader(Protocol):
 loader 的职责：
 
 - 根据 `DatasetKey.frequency`、schema source、版本锁定和运行配置选择后端。
-- 把后端结果转换为 `DensePanel`，时间轴和 universe 必须与请求一致。
+- 把后端结果转换为 `PanelBlockDense`，时间轴和 universe 必须与请求一致。
+- parquet / ClickHouse adapter 可以先返回 pandas `PanelBlockIndexed` 作为高速 I/O 中间形态；
+  `DataLoader.load` 仍负责把它显式 densify 成计算侧 `PanelBlockDense`。
 - 在缺失、字段不匹配、dtype 不匹配时 fail-fast。
 - 不触发计算、不回填、不写入。
 
@@ -99,7 +101,7 @@ class FactorSink(Protocol):
 
 写入约束：
 
-- sink 必须由 adapter 实现；核心层只传 `DailyRow`、`DensePanel`/数组和 `WriteMeta`。
+- sink 必须由 adapter 实现；核心层只传 `DailyRow`、`PanelBlockDense`/数组和 `WriteMeta`。
 - 写入必须幂等或由调用方显式传 `force/overwrite` 控制。
 - 同一 `(dataset, version, date)` 的并发写入由 adapter 负责互斥、临时表/临时文件、
   rename/partition swap 或事务提交。

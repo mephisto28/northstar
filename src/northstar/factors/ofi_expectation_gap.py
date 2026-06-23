@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from northstar.core.domain import DatasetKey
-from northstar.core.panel import DailyWindow, DensePanel
+from northstar.core.panel import DailyWindow, PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.factors.decorator import factor
@@ -36,7 +36,7 @@ from northstar.factors.output import FactorOutput
     notes="20d mean OFI expectation gap, broadcast across the day",
 )
 def ofi_expectation_gap(
-    quotation: DensePanel,
+    quotation: PanelBlockDense,
     expected: DailyWindow,
     realized: DailyWindow,
     *,

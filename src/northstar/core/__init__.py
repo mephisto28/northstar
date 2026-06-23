@@ -16,7 +16,14 @@ from northstar.core.errors import (
     ShapeViolationError,
     VersionResolutionError,
 )
-from northstar.core.panel import DailyRow, DailyWindow, DensePanel, IntradayPanel
+from northstar.core.panel import (
+    DailyRow,
+    DailyWindow,
+    IntradayPanel,
+    PanelBlockDense,
+    PanelBlockIndexed,
+    PanelSeriesIndexed,
+)
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 
@@ -26,12 +33,14 @@ __all__ = [
     "DailyWindow",
     "DataContractError",
     "DatasetKey",
-    "DensePanel",
     "EntityType",
     "Frequency",
     "InsufficientLookbackError",
     "IntradayPanel",
     "NorthstarError",
+    "PanelBlockDense",
+    "PanelBlockIndexed",
+    "PanelSeriesIndexed",
     "SchemaViolationError",
     "Session",
     "SessionDef",

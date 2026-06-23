@@ -16,7 +16,7 @@ from datetime import date as date_t
 import numpy as np
 
 from northstar.core.domain import DatasetKey
-from northstar.core.panel import DailyRow, DensePanel
+from northstar.core.panel import DailyRow, PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.derived.decorator import derived
@@ -33,7 +33,7 @@ from northstar.factors.deps import IntradayDep
     notes="MVP OFI impact: vw log return vs realized close/open return.",
 )
 def compute_ofi_impact(
-    quotation: DensePanel,
+    quotation: PanelBlockDense,
     *,
     axis: TimeAxis,
     universe: Universe,

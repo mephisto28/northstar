@@ -14,7 +14,7 @@ import numpy as np
 from northstar.core.calendar import SessionDef
 from northstar.core.domain import DatasetKey, Frequency
 from northstar.core.errors import DataContractError
-from northstar.core.panel import DailyRow, DensePanel
+from northstar.core.panel import DailyRow, PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.data.write_meta import WriteMeta
 
@@ -38,7 +38,7 @@ class DerivedSink(Protocol):
         *,
         start: date,
         end: date,
-    ) -> DensePanel: ...
+    ) -> PanelBlockDense: ...
 
 
 class InMemoryDerivedSink:
@@ -66,7 +66,7 @@ class InMemoryDerivedSink:
         *,
         start: date,
         end: date,
-    ) -> DensePanel:
+    ) -> PanelBlockDense:
         rows = [
             r
             for (ns, ver, d), r in sorted(self._store.items())
@@ -86,7 +86,7 @@ class InMemoryDerivedSink:
             timestamps=timestamps,
         )
         data = np.stack([r.values for r in rows], axis=-1)  # (F, N, T)
-        return DensePanel.from_arrays(
+        return PanelBlockDense.from_arrays(
             data,
             fields=fields,
             instruments=instruments,

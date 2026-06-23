@@ -55,21 +55,27 @@ class DataRequest:
 
 ```python
 class DataLoader(Protocol):
-    def load(self, request: DataRequest) -> DensePanel: ...
-    def save(self, panel: DensePanel, *, key: DatasetKey, date: date, overwrite: bool = False) -> None: ...
+    def load(self, request: DataRequest) -> PanelBlockDense: ...
+    def save(self, panel: PanelBlockDense, *, key: DatasetKey, date: date, overwrite: bool = False) -> None: ...
     def list_available_dates(self, request: DataRequest) -> tuple[date, ...]: ...
+
+class PanelFrameLoader(DataLoader, Protocol):
+    def load_frame(self, request: DataRequest) -> PanelBlockIndexed: ...
+    def save_frame(self, frame: PanelBlockIndexed, *, key: DatasetKey, date: date, overwrite: bool = False) -> None: ...
 ```
 
 强制约定：
 
-- `load` 必须返回 `DensePanel`；不返回 pandas，不返回 indexed 容器。
+- `load` 必须返回 `PanelBlockDense`，供 compute / context / evaluation 使用。
+- 高速 I/O adapter 可以额外实现 `PanelFrameLoader`，以 pandas indexed block 做 parquet /
+  ClickHouse 读写与列裁剪；最终进入计算前必须显式转换为 `PanelBlockDense`。
 - `save` 只用于通用面板写入或测试；生产写入优先通过 `DerivedSink` / `FactorSink`。
 - loader 必须在 load/save 前后做基础校验：dtype 与 schema 一致、`(datetime, instrument)` 唯一、字段集合不超出 schema、TimeAxis 完整。
 - `list_available_dates` 用于 incremental backfill；文件后端可目录扫描，数据库后端应走分区或元数据查询。
 
 ## 多请求装载
 
-`load_many(requests) -> Mapping[DatasetKey, DensePanel]`：单次调用装多个 namespace。loader 实现要在底层做谓词下推与列裁剪，避免重复 IO。
+`load_many(requests) -> Mapping[DatasetKey, PanelBlockDense]`：单次调用装多个 namespace。loader 实现要在底层做谓词下推与列裁剪，避免重复 IO。
 
 ## 校验与 fail-fast
 
@@ -90,6 +96,6 @@ class DataLoader(Protocol):
 ## 未来扩展点
 
 - `OnlineDataLoader` 子接口：支持基于 `since_offset` 的增量推送，供 live 模块使用。
-- `LazyPanel`：从 polars LazyFrame 构造 DensePanel 的延迟版本，按需 materialize。
+- `LazyPanel`：从 pandas / polars lazy 或数据库游标构造 PanelBlockDense 的延迟版本，按需 materialize。
 
 新增子接口走 PR 评审；不允许在主接口里堆参数。

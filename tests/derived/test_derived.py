@@ -10,7 +10,7 @@ import pytest
 from northstar.core.calendar import Calendar
 from northstar.core.domain import DatasetKey, Frequency
 from northstar.core.errors import SchemaViolationError
-from northstar.core.panel import DailyRow, DensePanel
+from northstar.core.panel import DailyRow, PanelBlockDense
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.data.demo_schemas import register_demo_schemas

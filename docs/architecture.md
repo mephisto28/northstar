@@ -17,7 +17,7 @@ src/northstar/core 领域模型、面板容器、时间轴
 
 ## 九条总原则
 
-1. **单一面板容器**：进程内只使用 `DensePanel(data, ts, instruments, freq, tz)`。pandas / polars 仅出现在 IO 边缘和评估报告。
+1. **计算面板单一入口**：因子、派生、评估的计算参数统一使用 `PanelBlockDense(data, ts, instruments, freq, tz)`。pandas `PanelBlockIndexed` 只用于 parquet / ClickHouse 等 IO 边缘和诊断，进入计算前必须显式 densify。
 2. **统一 Computation 协议**：因子 (`@factor`) 与派生作业 (`@derived`) 共享相同的协议（声明输入、输出、版本、`compute`）。但生命周期不同，因此 registry 与 runner 各自独立。
 3. **装饰器绑定显式参数**：依赖在装饰器里声明，运行时由 `ContextBuilder` 把窗口数据作为命名参数注入到 `compute`。不允许 compute 内部再去查找未声明字段。
 4. **依赖分组、版本锁定、注册期成环检查**：`needs_daily` 只能引用已注册派生字段；`needs_factor` 只能引用其他因子；`needs_intraday` 引用原始或派生的日内数据。版本必须显式约束，不允许浮动 latest。注册期建 DAG 并拒绝成环。
@@ -36,7 +36,7 @@ northstar/
 │   ├── index.md
 │   └── core-design/               ← 各模块详细设计
 ├── src/northstar/
-│   ├── core/                      ← 领域模型、DensePanel、Calendar、TimeAxis
+│   ├── core/                      ← 领域模型、PanelBlockDense、Calendar、TimeAxis
 │   ├── data/                      ← schema registry、DataRequest、DataLoader Protocol
 │   ├── derived/                   ← tick→daily 派生作业基础设施
 │   ├── factors/                   ← Factor 协议、DSL 糖、注册装饰器

@@ -8,16 +8,16 @@ from typing import Any
 
 import numpy as np
 
-from northstar.core.panel import DensePanel
+from northstar.core.panel import PanelBlockDense
 
 
 @dataclass(frozen=True, slots=True)
 class FactorPanel:
     name: str
     version: str
-    panel: DensePanel  # (1, N, T) factor values
-    label: DensePanel  # (1, N, T) forward returns
-    mask: DensePanel | None = None
+    panel: PanelBlockDense  # (1, N, T) factor values
+    label: PanelBlockDense  # (1, N, T) forward returns
+    mask: PanelBlockDense | None = None
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -33,8 +33,8 @@ def build_factor_panel(
     *,
     name: str,
     version: str,
-    factor_panel: DensePanel,
-    price_panel: DensePanel,
+    factor_panel: PanelBlockDense,
+    price_panel: PanelBlockDense,
     horizon: int = 1,
 ) -> FactorPanel:
     """Build forward-return labels from ``price_panel`` and attach to ``factor_panel``.
@@ -63,7 +63,7 @@ def build_factor_panel(
     else:
         denom = np.where(close[:, :t_factor] > 0, close[:, :t_factor], np.nan)
         forward_full = close[:, horizon : horizon + t_factor] / denom - 1.0
-    label = DensePanel.from_arrays(
+    label = PanelBlockDense.from_arrays(
         forward_full[np.newaxis, :, :],
         fields=(f"forward_return_{horizon}",),
         instruments=factor_panel.instruments,

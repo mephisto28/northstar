@@ -15,12 +15,12 @@
 class FactorPanel:
     name: str
     version: str
-    panel: DensePanel             # 因子值 (1, N, T) 或 (1, N, 1) 视频率
-    label: DensePanel             # forward return 等标签 (L, N, T)
-    mask: DensePanel | None       # bool mask, True=valid
-    style: DensePanel | None      # 风格暴露
-    industry: DensePanel | None   # 行业 dummy 或 label
-    weight: DensePanel | None     # 加权（流通市值等）
+    panel: PanelBlockDense             # 因子值 (1, N, T) 或 (1, N, 1) 视频率
+    label: PanelBlockDense             # forward return 等标签 (L, N, T)
+    mask: PanelBlockDense | None       # bool mask, True=valid
+    style: PanelBlockDense | None      # 风格暴露
+    industry: PanelBlockDense | None   # 行业 dummy 或 label
+    weight: PanelBlockDense | None     # 加权（流通市值等）
     meta: Mapping[str, Any]       # asof_time / sample_times / horizons ...
 ```
 
@@ -43,8 +43,8 @@ FactorPanel
 每一步是纯函数：
 
 ```python
-def winsorize(panel: DensePanel, *, method="mad", limit=3.0) -> DensePanel: ...
-def neutralize(panel: DensePanel, *, style, industry, weight) -> NeutralizeResult: ...
+def winsorize(panel: PanelBlockDense, *, method="mad", limit=3.0) -> PanelBlockDense: ...
+def neutralize(panel: PanelBlockDense, *, style, industry, weight) -> NeutralizeResult: ...
 def compute_ic(factor, label) -> ICResult: ...
 def compute_group_returns(factor, label, *, n_groups=10, weight) -> GroupReturnsResult: ...
 ```

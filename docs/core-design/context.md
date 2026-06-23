@@ -94,4 +94,4 @@ result = factor.compute(
 
 - 不允许 import `adapters/`；通过 `DataLoader` Protocol 调用。
 - 不允许在 build 过程中触发 derived 的 backfill；仅 fail-fast 并附建议。backfill 由 `apps/` 层决定。
-- 不暴露 pandas；所有视图统一为 numpy / DensePanel 切片。
+- 不暴露 pandas；所有视图统一为 numpy / PanelBlockDense 切片。

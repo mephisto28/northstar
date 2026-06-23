@@ -41,7 +41,7 @@ ORDER BY (dataset, version, trade_date, instrument, field);
 - `fields` -> `field IN (...)`
 - `instruments` -> `instrument IN (...)`
 
-loader 读出后 pivot 成 `DensePanel(F, N, T)`。字段缺失、重复
+loader 读出后 pivot 成 `PanelBlockDense(F, N, T)`。字段缺失、重复
 `(dataset, version, trade_date, instrument, field)` 或非数值 dtype 均视为契约错误。
 
 ## 日内聚合表
