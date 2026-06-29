@@ -71,6 +71,22 @@ class DerivedManifest(ComputationManifest):
 
 
 @dataclass(frozen=True, slots=True)
+class IntradayDerivedManifest(ComputationManifest):
+    """Intraday derived job manifest (tick -> bar); ``kind`` == ``"intraday_derived"``.
+
+    Output is a ``(F, N, T)`` ``PanelBlockDense`` on a bar grid, distinct from
+    ``DerivedManifest`` which outputs a daily ``DailyRow (F, N)``.
+    """
+
+    fields: tuple[str, ...] = ()
+    out_frequency: str = "1m"
+
+    @property
+    def output_key(self) -> DatasetKey:
+        return DatasetKey(self.name)
+
+
+@dataclass(frozen=True, slots=True)
 class FactorManifest(ComputationManifest):
     """Factor manifest; ``kind`` fixed to ``"factor"``."""
 

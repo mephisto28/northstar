@@ -41,6 +41,19 @@ class DerivedSink(Protocol):
     ) -> PanelBlockDense: ...
 
 
+class IntradaySink(Protocol):
+    """Persist a single-day intraday ``(F, N, T)`` panel (tick -> bar output)."""
+
+    def write_intraday(
+        self,
+        panel: PanelBlockDense,
+        *,
+        key: DatasetKey,
+        date: date,
+        meta: WriteMeta | None = None,
+    ) -> str: ...
+
+
 class InMemoryDerivedSink:
     """In-process dict store; used by tests and live."""
 

@@ -24,6 +24,7 @@ from northstar.core.panel import (
     PanelBlockIndexed,
     PanelSeriesIndexed,
 )
+from northstar.core.tick import TickBlock
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 
@@ -45,6 +46,7 @@ __all__ = [
     "Session",
     "SessionDef",
     "ShapeViolationError",
+    "TickBlock",
     "TimeAxis",
     "Universe",
     "VersionResolutionError",

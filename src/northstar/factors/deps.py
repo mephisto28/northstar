@@ -18,6 +18,19 @@ class IntradayDep:
 
 
 @dataclass(frozen=True, slots=True)
+class TickDep:
+    """Reference to a tick dataset consumed by an intraday-derived job."""
+
+    key: DatasetKey
+    columns: tuple[str, ...] | None = None
+    binding: str | None = None
+    session_only: bool = False
+
+    def binding_name(self) -> str:
+        return self.binding or self.key.dataset
+
+
+@dataclass(frozen=True, slots=True)
 class DailyDep:
     """Reference to a field of a derived daily dataset, with lookback window."""
 

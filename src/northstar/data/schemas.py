@@ -51,7 +51,7 @@ class DatasetSchema:
             raise ValueError(
                 f"DatasetSchema.key must be namespace-level, got {self.key.name}"
             )
-        if self.source not in {"raw", "derived", "factor", "evaluation"}:
+        if self.source not in {"raw", "tick", "derived", "factor", "evaluation"}:
             raise ValueError(f"unknown source {self.source!r}")
         if not self.fields:
             raise ValueError("DatasetSchema must declare at least one field")

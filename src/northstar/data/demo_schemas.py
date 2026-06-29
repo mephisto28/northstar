@@ -19,13 +19,18 @@ def stock_1m_quotation() -> DatasetSchema:
             FieldSchema("high", "float64", "price"),
             FieldSchema("low", "float64", "price"),
             FieldSchema("close", "float64", "price"),
-            FieldSchema("volume", "float64", "volume"),
-            FieldSchema("amount", "float64", "amount"),
+            FieldSchema("volume", "float64", "volume", description="bar volume"),
+            FieldSchema("amount", "float64", "amount", description="bar turnover"),
+            FieldSchema("cum_volume", "float64", "cum_volume", description="intraday cumulative volume"),
+            FieldSchema("cum_amount", "float64", "cum_turnover", description="intraday cumulative turnover"),
+            FieldSchema("mid_price", "float64", "price", nullable=True),
             FieldSchema("bid1", "float64", "price", nullable=True),
             FieldSchema("ask1", "float64", "price", nullable=True),
+            FieldSchema("bid1Volume", "float64", "depth_volume", nullable=True),
+            FieldSchema("ask1Volume", "float64", "depth_volume", nullable=True),
         ),
         source="raw",
-        version="1.0",
+        version="1.1",
     )
 
 

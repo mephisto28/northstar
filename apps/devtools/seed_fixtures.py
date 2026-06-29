@@ -56,9 +56,31 @@ def _gen_day(instrument: str, d: date, grid: np.ndarray) -> dict[str, np.ndarray
         "close": close,
         "volume": volume,
         "amount": amount,
+        "cum_volume": np.cumsum(volume),
+        "cum_amount": np.cumsum(amount),
+        "mid_price": (bid1 + ask1) * 0.5,
         "bid1": bid1,
         "ask1": ask1,
+        "bid1Volume": rng.gamma(shape=2.0, scale=1000.0, size=n),
+        "ask1Volume": rng.gamma(shape=2.0, scale=1000.0, size=n),
     }
+
+
+_M1_FIELDS = (
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "amount",
+    "cum_volume",
+    "cum_amount",
+    "mid_price",
+    "bid1",
+    "ask1",
+    "bid1Volume",
+    "ask1Volume",
+)
 
 
 def seed_minute_bars(
@@ -78,9 +100,7 @@ def seed_minute_bars(
             "datetime": pa.array(ts_repeated),
             "instrument": pa.array(inst_tiled.tolist(), type=pa.string()),
         }
-        per_field: dict[str, list[np.ndarray]] = {
-            f: [] for f in ("open", "high", "low", "close", "volume", "amount", "bid1", "ask1")
-        }
+        per_field: dict[str, list[np.ndarray]] = {f: [] for f in _M1_FIELDS}
         for inst in instruments:
             day = _gen_day(inst, d, grid)
             for f, arr in day.items():

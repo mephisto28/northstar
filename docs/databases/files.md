@@ -2,7 +2,8 @@
 
 本文档只描述文件后端的承载方式。核心接口见
 [`core-design/storage.md`](../core-design/storage.md)；ClickHouse/MySQL 的表结构和存取方式
-分别见 [`clickhouse.md`](clickhouse.md) 与 [`mysql.md`](mysql.md)。
+分别见 [`clickhouse.md`](clickhouse.md) 与 [`mysql.md`](mysql.md)。tick 的数据契约、读取接口与
+tick→1m 聚合语义见 [`core-design/tick.md`](../core-design/tick.md)。
 
 决策：日频数据不再作为 filesystem 标准资产维护。`01_Raw/01_Daily` 和
 `02_Derived/*.1d.*` 只允许作为本地 demo fixture 或迁移过渡。

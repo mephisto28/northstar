@@ -12,6 +12,7 @@ Northstar 项目的全部设计文档入口。所有规范文件保持中文、�
 
 - [domain.md](core-design/domain.md)：领域模型（`DatasetKey`、`Frequency`、`EntityType`、`Calendar`、`Universe`、`TimeAxis`、`PanelBlockDense`）。所有模块共用。
 - [data-contract.md](core-design/data-contract.md)：数据契约层（`SchemaRegistry`、`FieldSchema`、`DatasetSchema`、`DataRequest`、`DataLoader` Protocol）。
+- [tick.md](core-design/tick.md)：tick 不规则事件流契约（`TickBlock`、`TickLoader`）与 tick→1m 日内派生（`@intraday_derived`）。
 - [storage.md](core-design/storage.md)：存储接口、artifact URI、loader/sink 边界和后端路由原则。
 - [derived.md](core-design/derived.md)：tick→daily 派生作业框架，`@derived` 装饰器、`DerivedSink` Protocol。
 - [factor.md](core-design/factor.md)：因子声明与生命周期，`@factor` 装饰器、`DailyDep` / `FactorDep` / `IntradayDep`、DSL 糖。

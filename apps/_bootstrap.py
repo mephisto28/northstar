@@ -16,10 +16,12 @@ from adapters.storage.parquet import (
     Sha256FileHasher,
 )
 from adapters.storage.pathing import DataRoot
+from adapters.storage.tick_parquet import ParquetIntradaySink, ParquetTickLoader, TickPathing
 from northstar.core.calendar import Calendar
 from northstar.core.universe import Universe
 from northstar.data.demo_schemas import register_demo_schemas
 from northstar.data.schemas import SchemaRegistry, global_registry
+from northstar.data.tick_schemas import register_tick_schemas
 from northstar.observability.logging import configure_logging
 from northstar.registry.writer import ParquetRegistryWriter
 
@@ -38,6 +40,8 @@ class AppContext:
     loader: ParquetDataLoader
     factor_sink: ParquetFactorSink
     derived_sink: ParquetDerivedSink
+    tick_loader: ParquetTickLoader
+    intraday_sink: ParquetIntradaySink
     file_hasher: Sha256FileHasher
     universe: Universe
     run_id: str
@@ -49,6 +53,7 @@ def bootstrap(
     holidays: Iterable[date] = (),
     run_id: str | None = None,
     derived_versions: dict[str, str] | None = None,
+    tick_legacy: bool = False,
 ) -> AppContext:
     configure_logging()
     root = DataRoot.from_env(data_root)
@@ -56,6 +61,7 @@ def bootstrap(
     calendar = Calendar.a_share(holidays=holidays)
     registry = global_registry()
     register_demo_schemas(registry)
+    register_tick_schemas(registry)
     loader = ParquetDataLoader(
         root=root,
         calendar=calendar,
@@ -64,6 +70,12 @@ def bootstrap(
     )
     factor_sink = ParquetFactorSink(root=root)
     derived_sink = ParquetDerivedSink(root=root, calendar=calendar, loader=loader)
+    tick_loader = ParquetTickLoader(
+        registry=registry,
+        pathing=TickPathing(root=root, legacy=tick_legacy),
+        tz=calendar.tz,
+    )
+    intraday_sink = ParquetIntradaySink(root=root)
     return AppContext(
         data_root=root,
         calendar=calendar,
@@ -71,6 +83,8 @@ def bootstrap(
         loader=loader,
         factor_sink=factor_sink,
         derived_sink=derived_sink,
+        tick_loader=tick_loader,
+        intraday_sink=intraday_sink,
         file_hasher=Sha256FileHasher(),
         universe=demo_universe(),
         run_id=run_id or uuid.uuid4().hex,

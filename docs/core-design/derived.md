@@ -1,6 +1,8 @@
-# 派生作业（tick→daily / intraday）
+# 派生作业（日内→daily）
 
 `src/northstar/derived/` 是离线派生作业的基础设施。语义：把一日 tick 或日内数据聚合成日频字段，写入 `derived/` 目录，作为因子运行时的"历史窗口"输入。每天写一次、读多次。
+
+> tick→1m 这一类"日内→日内"派生（产出 `(F,N,T)` 而非 `DailyRow`）走独立的 `@intraday_derived`，tick 容器为 `TickBlock`，见 [tick.md](tick.md)。本文描述聚合到日频字段（`DailyRow`）的 `@derived`。
 
 ## 设计目标
 
@@ -14,21 +16,21 @@
 @derived(
     name="stock.1d.ofi_impact",   # 输出 namespace
     version="1.0",
-    inputs=[IntradayDep("stock.tick.tick")],
+    inputs=[IntradayDep("stock.1m.quotation")],
     fields=("expected", "realized"),
     deterministic=True,
 )
 def compute_ofi_impact(
-    tick: TickPanel,
+    quotation: PanelBlockDense,
     *, axis: TimeAxis, universe: Universe,
 ) -> DailyRow: ...
 ```
 
 约束：
 
-- `inputs` 当前只允许 `IntradayDep`（含 tick）。不允许引用其他派生（一阶派生）。多阶派生未来通过单独的 `MultiStageDerived` 扩展。
+- `inputs` 当前只允许 `IntradayDep`（1m 等日内 bar）。不允许引用其他派生（一阶派生）。多阶派生未来通过单独的 `MultiStageDerived` 扩展。
 - `fields` 列出本次产出的字段子集；必须与 schema 注册的字段一致。
-- compute 输入是单日 tick 全市场 panel，输出是 `DailyRow`（一行 N 列，N = universe 大小）。
+- compute 输入是单日全市场日内 panel，输出是 `DailyRow`（一行 N 列，N = universe 大小）。
 
 ## DailyRow 形状
 
@@ -80,7 +82,7 @@ runner 在初始化时选定 sink，compute 函数对此透明。
 
 ## 性能与实现约束
 
-- compute 必须假设输入 tick 较大（>1G 内存）。不允许 Python 层逐行遍历。
+- compute 必须假设输入日内 panel 较大（单日全市场 1m）。不允许 Python 层逐行遍历。
 - 优先使用：
   - `polars.LazyFrame` 做 IO 边缘的预聚合
   - `numpy` 数组 + `numba.njit` kernel 做密集计算
@@ -89,7 +91,7 @@ runner 在初始化时选定 sink，compute 函数对此透明。
 
 ## 输入数据访问
 
-派生作业拿到的 `TickPanel` 由 runner 装载并按 instrument 切片。compute 不允许自行调用 loader。
+派生作业拿到的日内 `PanelBlockDense` 由 runner 装载。compute 不允许自行调用 loader。
 
 ## 错误处理
 
@@ -110,4 +112,4 @@ runner 在初始化时选定 sink，compute 函数对此透明。
 - 单标的单时间桶 / 多桶 / 跨标的切换的 numba kernel 单测。
 - DailyRow 形状、字段集合、instruments 顺序断言。
 - 与 schema 一致性的回归测试。
-- 端到端：mini-tick → compute → DailyRow → sink.write → sink.read 等价。
+- 端到端：mini 日内 panel → compute → DailyRow → sink.write → sink.read 等价。
