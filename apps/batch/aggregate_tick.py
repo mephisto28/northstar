@@ -3,8 +3,8 @@
 
 Usage::
 
-    uv run apps/batch/aggregate_tick.py --name stock.1m.quotation --version 1.1 \\
-        --start 2024-08-09 --end 2024-08-09 [--legacy] [--force] [--data-root /tmp/ns]
+    uv run apps/batch/aggregate_tick.py --name stock.1m.quotation [--version 1.1] \\
+        --start 2024-08-09 [--end 2024-08-09] [--legacy] [--force] [--data-root /tmp/ns]
 
 ``--legacy`` reads the flat ``01_Raw/01_Tick/{YYYYmmdd}.parquet`` vendor layout
 in place instead of the standard ``01_Raw/02_Tick/{dataset}/{YYYY-MM-DD}``.
@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from datetime import date
 
 _HERE = __file__
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(_HERE), "..", ".."))
@@ -25,6 +24,7 @@ for p in (_PROJECT_ROOT, _SRC):
         sys.path.insert(0, p)
 
 from apps._bootstrap import bootstrap, make_registry_writer
+from apps.batch._cli import add_date_range_args, add_version_arg
 from northstar.derived.intraday_runner import IntradayDerivedRunner
 from northstar.derived.tick_to_1m import compute_tick_to_1m
 from northstar.registry.manifest import IntradayDerivedManifest
@@ -37,9 +37,8 @@ REGISTRY: dict[str, IntradayDerivedManifest] = {
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True)
-    parser.add_argument("--version", required=True)
-    parser.add_argument("--start", required=True, type=date.fromisoformat)
-    parser.add_argument("--end", required=True, type=date.fromisoformat)
+    add_version_arg(parser, default="1.1")
+    add_date_range_args(parser)
     parser.add_argument("--legacy", action="store_true", help="read flat vendor tick layout")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--data-root", default=None)

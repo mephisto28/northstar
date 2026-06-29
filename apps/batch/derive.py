@@ -3,8 +3,8 @@
 
 Usage::
 
-    uv run apps/batch/derive.py --name stock.1d.ofi_impact --version 1.0 \\
-        --start 2024-01-02 --end 2024-12-31 [--force] [--data-root /tmp/ns]
+    uv run apps/batch/derive.py --name stock.1d.ofi_impact [--version 1.0] \\
+        --start 2024-01-02 [--end 2024-12-31] [--force] [--data-root /tmp/ns]
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from datetime import date
 
 _HERE = __file__
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(_HERE), "..", ".."))
@@ -22,6 +21,7 @@ for p in (_PROJECT_ROOT, _SRC):
         sys.path.insert(0, p)
 
 from apps._bootstrap import bootstrap, make_registry_writer
+from apps.batch._cli import add_date_range_args, add_version_arg
 from northstar.derived.ofi_impact import compute_ofi_impact
 from northstar.derived.runner import DerivedRunner
 from northstar.registry.manifest import DerivedManifest
@@ -34,9 +34,8 @@ REGISTRY: dict[str, DerivedManifest] = {
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--name", required=True)
-    parser.add_argument("--version", required=True)
-    parser.add_argument("--start", required=True, type=date.fromisoformat)
-    parser.add_argument("--end", required=True, type=date.fromisoformat)
+    add_version_arg(parser)
+    add_date_range_args(parser)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--data-root", default=None)
     return parser.parse_args(argv)

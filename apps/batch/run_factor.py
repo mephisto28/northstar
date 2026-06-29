@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from datetime import date
 
 _HERE = __file__
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(_HERE), "..", ".."))
@@ -16,6 +15,7 @@ for p in (_PROJECT_ROOT, _SRC):
         sys.path.insert(0, p)
 
 from apps._bootstrap import bootstrap, make_registry_writer
+from apps.batch._cli import add_date_range_args, add_version_arg
 from northstar.context.builder import ContextBuilder
 from northstar.execution.runner import BatchRunner
 from northstar.factors.ofi_expectation_gap import ofi_expectation_gap
@@ -29,9 +29,8 @@ REGISTRY: dict[str, FactorManifest] = {
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--name", required=True)
-    p.add_argument("--version", required=True)
-    p.add_argument("--start", required=True, type=date.fromisoformat)
-    p.add_argument("--end", required=True, type=date.fromisoformat)
+    add_version_arg(p)
+    add_date_range_args(p)
     p.add_argument("--data-root", default=None)
     p.add_argument("--derived-version", default="1.0",
                    help="derived version to load for upstream deps")

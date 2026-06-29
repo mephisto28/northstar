@@ -44,6 +44,7 @@ for _p in (_PROJECT_ROOT, _SRC):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from apps.batch._cli import add_date_range_args
 from northstar.observability.logging import bind_run_logger
 
 MYSQL_URL = "mysql+mysqlconnector://zwshi:123456!@localhost/tdata2?charset=utf8mb4"
@@ -98,8 +99,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--by-date-table", default=DEFAULT_BY_DATE_TABLE)
     parser.add_argument("--by-instrument-table", default=DEFAULT_BY_INSTRUMENT_TABLE)
-    parser.add_argument("--start", type=date.fromisoformat, default=None)
-    parser.add_argument("--end", type=date.fromisoformat, default=None)
+    add_date_range_args(parser, start_required=False)
     parser.add_argument(
         "--refresh-days",
         type=int,

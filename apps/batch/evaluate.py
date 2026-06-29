@@ -26,6 +26,7 @@ for p in (_PROJECT_ROOT, _SRC):
 
 from adapters.storage.parquet import _atomic_write_parquet
 from apps._bootstrap import bootstrap
+from apps.batch._cli import add_date_range_args, add_version_arg
 from northstar.core.domain import DatasetKey
 from northstar.data.request import DataRequest
 from northstar.evaluation.panel import build_factor_panel
@@ -35,9 +36,8 @@ from northstar.evaluation.summary import summarize_factor
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--factor", required=True)
-    p.add_argument("--version", required=True)
-    p.add_argument("--start", required=True, type=date.fromisoformat)
-    p.add_argument("--end", required=True, type=date.fromisoformat)
+    add_version_arg(p)
+    add_date_range_args(p)
     p.add_argument("--data-root", default=None)
     p.add_argument("--shadow", action="store_true", default=True)
     return p.parse_args(argv)
