@@ -37,8 +37,8 @@ class ClickHousePandasClient(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class ClickHouseTables:
-    daily_panel: str = "ns_daily_panel"
-    intraday_bar: str = "ns_intraday_bar"
+    daily_panel: str = "daily_panel"
+    intraday_bar: str = "intraday_bar"
 
 
 class ClickHouseDataLoader:

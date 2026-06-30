@@ -10,7 +10,9 @@ ClickHouse 承载批量扫描型面板数据：日频原始、日频派生、分
 日频面板建议按长表存储：
 
 ```sql
-CREATE TABLE ns_daily_panel (
+CREATE DATABASE IF NOT EXISTS northstar;
+
+CREATE TABLE northstar.daily_panel (
     dataset LowCardinality(String),
     version LowCardinality(String),
     trade_date Date,
@@ -23,7 +25,7 @@ CREATE TABLE ns_daily_panel (
     input_hashes Array(String)
 )
 ENGINE = MergeTree
-PARTITION BY toYYYYMM(trade_date)
+PARTITION BY toYear(trade_date)
 ORDER BY (dataset, version, trade_date, instrument, field);
 ```
 
@@ -49,7 +51,7 @@ loader 读出后 pivot 成 `PanelBlockDense(F, N, T)`。字段缺失、重复
 分钟及多分钟 bar 生产默认优先 ClickHouse；本地 demo 可以继续使用 parquet。
 
 ```sql
-CREATE TABLE ns_intraday_bar (
+CREATE TABLE northstar.intraday_bar (
     dataset LowCardinality(String),
     freq LowCardinality(String),
     trade_date Date,
@@ -91,6 +93,6 @@ ORDER BY (dataset, freq, trade_date, instrument, ts);
 ClickHouse artifact URI 示例：
 
 ```text
-clickhouse://northstar/ns_daily_panel?dataset=stock.1d.ofi_impact&version=1.0&date=2024-01-02
-clickhouse://northstar/ns_intraday_bar?dataset=stock.1m.quotation&freq=1m&date=2024-01-02
+clickhouse://northstar/daily_panel?dataset=stock.1d.ofi_impact&version=1.0&date=2024-01-02
+clickhouse://northstar/intraday_bar?dataset=stock.1m.quotation&freq=1m&date=2024-01-02
 ```

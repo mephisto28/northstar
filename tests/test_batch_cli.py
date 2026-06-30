@@ -1,10 +1,26 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import sys
 from datetime import date
+from pathlib import Path
 
 from apps.batch import aggregate_tick, derive, evaluate, run_factor
 from apps.batch._cli import add_date_range_args, add_version_arg
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SYNC_DAILY_SCRIPT = PROJECT_ROOT / "apps" / "batch" / "cron" / "01_sync_daily_sql_to_clickhouse.py"
+
+
+def _load_sync_daily_module():
+    spec = importlib.util.spec_from_file_location("sync_daily_sql_to_clickhouse", SYNC_DAILY_SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_batch_end_defaults_to_today() -> None:
@@ -122,3 +138,13 @@ def test_version_helper_defaults_to_1_0() -> None:
     args = parser.parse_args([])
 
     assert args.version == "1.0"
+
+
+def test_daily_clickhouse_sync_defaults_to_northstar_without_ns_prefix() -> None:
+    module = _load_sync_daily_module()
+
+    args = module._parse_args([])
+
+    assert args.clickhouse_database == "northstar"
+    assert args.by_date_table == "stock_daily_by_date"
+    assert args.by_instrument_table == "stock_daily_by_instrument"

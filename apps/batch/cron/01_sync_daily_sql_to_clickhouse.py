@@ -9,8 +9,8 @@ The source MySQL layout follows the qarts daily SQL I/O path:
 
 ClickHouse is written as two identical wide tables with different sort keys:
 
-- ``ns_stock_daily_by_date``: date-first scans
-- ``ns_stock_daily_by_instrument``: instrument-first scans
+- ``stock_daily_by_date``: date-first scans
+- ``stock_daily_by_instrument``: instrument-first scans
 """
 
 from __future__ import annotations
@@ -49,8 +49,9 @@ from northstar.observability.logging import bind_run_logger
 
 MYSQL_URL = "mysql+mysqlconnector://zwshi:123456!@localhost/tdata2?charset=utf8mb4"
 
-DEFAULT_BY_DATE_TABLE = "ns_stock_daily_by_date"
-DEFAULT_BY_INSTRUMENT_TABLE = "ns_stock_daily_by_instrument"
+DEFAULT_CLICKHOUSE_DATABASE = "northstar"
+DEFAULT_BY_DATE_TABLE = "stock_daily_by_date"
+DEFAULT_BY_INSTRUMENT_TABLE = "stock_daily_by_instrument"
 
 DAILY_PRICE_TABLE = "daily_price"
 ADJUST_FACTOR_TABLE = "stock_adjust_factors"
@@ -95,7 +96,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--clickhouse-database",
-        default=os.getenv("NORTHSTAR_CLICKHOUSE_DATABASE", "default"),
+        default=os.getenv("NORTHSTAR_CLICKHOUSE_DATABASE", DEFAULT_CLICKHOUSE_DATABASE),
     )
     parser.add_argument("--by-date-table", default=DEFAULT_BY_DATE_TABLE)
     parser.add_argument("--by-instrument-table", default=DEFAULT_BY_INSTRUMENT_TABLE)

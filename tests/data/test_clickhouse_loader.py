@@ -47,8 +47,9 @@ def test_clickhouse_daily_long_table_loads_dense_panel() -> None:
             "value": [1.0, 2.0, 3.0, 4.0],
         }
     )
+    client = FakeClickHouseClient(rows)
     loader = ClickHouseDataLoader(
-        client=FakeClickHouseClient(rows),
+        client=client,
         calendar=Calendar.a_share(),
         registry=reg,
     )
@@ -64,3 +65,6 @@ def test_clickhouse_daily_long_table_loads_dense_panel() -> None:
 
     assert panel.shape == (1, 2, 2)
     assert panel.field("close").tolist() == [[1.0, 3.0], [2.0, 4.0]]
+    query, _ = client.queries[-1]
+    assert "FROM daily_panel" in query
+    assert "ns_daily_panel" not in query
