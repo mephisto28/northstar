@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import os
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Any
 
+from adapters.storage.clickhouse import ClickHouseDataLoader, ClickHouseFamilySink
 from adapters.storage.parquet import (
     ParquetDataLoader,
     ParquetDerivedSink,
@@ -96,3 +98,33 @@ def make_registry_writer(ctx: AppContext) -> ParquetRegistryWriter:
         events_dir=ctx.data_root.registry_events_root(),
         run_id=ctx.run_id,
     )
+
+
+def make_clickhouse_backend(
+    ctx: AppContext,
+    *,
+    client: Any,
+    database: str | None = None,
+    derived_versions: Mapping[str, str] | None = None,
+) -> tuple[ClickHouseDataLoader, ClickHouseFamilySink]:
+    """Assemble a ClickHouse loader + per-family sink from a connected client.
+
+    The default local pipeline stays on parquet; production wiring calls this
+    with a ``clickhouse-connect`` client and injects the returned loader/sink
+    into ``ContextBuilder`` / ``BatchRunner`` without touching factor, derived,
+    or context code. ``client`` must expose ``query_df`` / ``insert_df``.
+    """
+    loader = ClickHouseDataLoader(
+        client=client,
+        calendar=ctx.calendar,
+        registry=ctx.registry,
+        database=database,
+        derived_versions=derived_versions,
+    )
+    sink = ClickHouseFamilySink(
+        client=client,
+        calendar=ctx.calendar,
+        registry=ctx.registry,
+        database=database,
+    )
+    return loader, sink

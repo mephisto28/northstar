@@ -82,6 +82,49 @@ ORDER BY (dataset, freq, trade_date, instrument, ts);
 若某类日内数据是供应商直接给出的标准分钟行情，可作为 raw intraday 写入；若由 tick
 聚合得到，应带 `source_version` 或 derived version，并在 registry 记录 lineage。
 
+## 风格因子 per-family 表
+
+风格因子（`source="factor"` + `category="style"`）不落 `daily_panel`，而是**一族一表**。
+表名等于 namespace 的 dataset 段（family），例如 `stock.1d.style_momentum` → 表 `style_momentum`。
+同一族的多个参数化因子（如 `mom252_30 / mom126_20 / mom63_10 / mom_fusion_v1`）作为 `field`
+列的取值共存，一条链路一次 compute 合并写入。
+
+```sql
+CREATE TABLE northstar.style_momentum (
+    version LowCardinality(String),
+    trade_date Date,
+    instrument String,
+    field LowCardinality(String),
+    value Float64,
+    generated_at DateTime64(3),
+    runner_id String,
+    content_hash String,
+    input_hashes Array(String)
+)
+ENGINE = ReplacingMergeTree(generated_at)
+PARTITION BY toYear(trade_date)
+ORDER BY (version, trade_date, instrument, field);
+```
+
+读写映射（`ClickHouseFamilySink` + `ClickHouseDataLoader` 的 family 分支）：
+
+- 表名 -> `family_table(key)`，即 `DatasetKey.dataset`
+- derived/factor 版本 -> `version`
+- `start_date/end_date` -> `trade_date` 范围
+- `fields` -> `field IN (...)`
+- `instruments` -> `instrument IN (...)`
+
+写入 `DailyRow (F, N)` 时 melt 成长行插入；读取时按 `field` pivot 回 `PanelBlockDense`。
+`ReplacingMergeTree(generated_at)` 保证同一 `(version, trade_date, instrument, field)` 重跑幂等
+（取最新 `generated_at`）。新增一族只需建一张同构表 + 注册对应 `DatasetSchema`，无需改动
+`daily_panel` 或已有因子表。
+
+**增量更新（差分跳过）：** `DerivedSink` 协议带 `existing_dates(namespace, version, start, end)`，
+family sink 用 `SELECT DISTINCT trade_date` 实现，文件 sink 用列目录清单实现。
+`BatchRunner.run_style_factor` 默认先查已物化日期集合，跳过区间内已有产出的交易日，只算缺失日
+（日频行情每天新增一天时的常用路径）。sink 是「哪些日子已存在」的唯一权威，跨后端一致。
+上游历史行情被修正（复权、回填）时不会自动回头重算，需 `--force` 手动重跑那段区间。
+
 ## 写入与一致性
 
 - 同一 `(dataset, version, trade_date)` 写入必须幂等。
