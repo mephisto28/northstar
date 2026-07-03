@@ -44,6 +44,7 @@ class DatasetSchema:
     index_columns: tuple[str, ...] = ("datetime", "instrument")
     source: str = "raw"
     version: str = "1.0"
+    category: str | None = None
 
     def __post_init__(self) -> None:
         # Namespace-level key — no trailing field segment.

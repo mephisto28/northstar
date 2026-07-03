@@ -104,3 +104,32 @@ class FactorManifest(ComputationManifest):
     @property
     def factor_deps(self) -> tuple[DepRef, ...]:
         return tuple(d for d in self.deps if d.kind == "factor")
+
+
+@dataclass(frozen=True, slots=True)
+class StyleFactorManifest(ComputationManifest):
+    """Style factor manifest; ``kind`` fixed to ``"style_factor"``.
+
+    Unlike ``FactorManifest`` (single ``value`` field, ``(T, N)`` output), a
+    style factor emits a multi-field daily ``DailyRow (F, N)`` — the same shape
+    a ``@derived`` job produces — so it writes through a ``DerivedSink`` into a
+    per-family daily table. ``category`` groups style factors so they can be
+    filtered out of the general factor set.
+    """
+
+    output_key: DatasetKey | None = None
+    fields: tuple[str, ...] = ()
+    family: str = ""
+    category: str = "style"
+
+    @property
+    def daily_deps(self) -> tuple[DepRef, ...]:
+        return tuple(d for d in self.deps if d.kind == "daily")
+
+    @property
+    def intraday_deps(self) -> tuple[DepRef, ...]:
+        return tuple(d for d in self.deps if d.kind == "intraday")
+
+    @property
+    def factor_deps(self) -> tuple[DepRef, ...]:
+        return tuple(d for d in self.deps if d.kind == "factor")

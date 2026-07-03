@@ -10,12 +10,15 @@ from __future__ import annotations
 
 from northstar.factors.decorator import factor
 from northstar.factors.deps import DailyDep, FactorDep, IntradayDep
-from northstar.factors.output import FactorOutput
+from northstar.factors.output import FactorOutput, StyleFactorOutput
+from northstar.factors.style.decorator import style_factor
 
 __all__ = [
     "DailyDep",
     "FactorDep",
     "FactorOutput",
     "IntradayDep",
+    "StyleFactorOutput",
     "factor",
+    "style_factor",
 ]

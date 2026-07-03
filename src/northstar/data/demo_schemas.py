@@ -86,6 +86,21 @@ def stock_1d_ofi_gap_summary() -> DatasetSchema:
     )
 
 
+def stock_1d_style_momentum() -> DatasetSchema:
+    return DatasetSchema(
+        key=DatasetKey("stock.1d.style_momentum"),
+        fields=(
+            FieldSchema("mom252_30", "float64", "ratio", description="252d momentum, 30d skip"),
+            FieldSchema("mom126_20", "float64", "ratio", description="126d momentum, 20d skip"),
+            FieldSchema("mom63_10", "float64", "ratio", description="63d momentum, 10d skip"),
+            FieldSchema("mom_fusion_v1", "float64", "ratio", description="equal-weight fusion"),
+        ),
+        source="factor",
+        category="style",
+        version="1.0",
+    )
+
+
 def register_demo_schemas(registry: SchemaRegistry) -> None:
     registry.register_many(
         (
@@ -94,6 +109,7 @@ def register_demo_schemas(registry: SchemaRegistry) -> None:
             stock_1d_ofi_impact(),
             stock_1m_ofi_gap(),
             stock_1d_ofi_gap_summary(),
+            stock_1d_style_momentum(),
         ),
         replace=True,
     )
