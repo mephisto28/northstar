@@ -9,7 +9,11 @@ from northstar.core.domain import DatasetKey
 from northstar.core.timeaxis import TimeAxis
 from northstar.core.universe import Universe
 from northstar.data.request import DataRequest
-from northstar.registry.manifest import FactorManifest
+from northstar.registry.manifest import FactorManifest, StyleFactorManifest
+
+# Manifests the context builder can resolve inputs for: both expose the same
+# ``intraday_deps`` / ``daily_deps`` / ``factor_deps`` accessors.
+PlannableManifest = FactorManifest | StyleFactorManifest
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +46,7 @@ class BindingSpec:
 
 @dataclass(frozen=True, slots=True)
 class ContextPlan:
-    factor: FactorManifest
+    factor: PlannableManifest
     date: date
     universe: Universe
     axis: TimeAxis

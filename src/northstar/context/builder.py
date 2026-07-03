@@ -17,7 +17,7 @@ from typing import Any
 import numpy as np
 
 from northstar.context.cache import DailyCache
-from northstar.context.plan import BindingSpec, ContextPlan, DailyRequestSpec
+from northstar.context.plan import BindingSpec, ContextPlan, DailyRequestSpec, PlannableManifest
 from northstar.core.calendar import Calendar
 from northstar.core.domain import DatasetKey, Frequency
 from northstar.core.errors import InsufficientLookbackError
@@ -27,7 +27,6 @@ from northstar.core.universe import Universe
 from northstar.data.loader import DataLoader
 from northstar.data.request import DataRequest
 from northstar.derived.sink import DerivedSink
-from northstar.registry.manifest import FactorManifest
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,7 +67,7 @@ class ContextBuilder:
 
     def plan(
         self,
-        factor: FactorManifest,
+        factor: PlannableManifest,
         *,
         date: date,
         universe: Universe,

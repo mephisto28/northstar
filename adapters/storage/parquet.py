@@ -146,10 +146,24 @@ class ParquetDataLoader:
     def configure_derived_version(self, namespace: str, version: str) -> None:
         self._derived_versions[namespace] = version
 
+    def artifact_version(self, key: DatasetKey) -> str | None:
+        """Version to resolve a dataset's artifact with (None for raw inputs).
+
+        Mirrors ``_resolve_path``: derived jobs and per-family style factors are
+        versioned; raw daily/intraday/tick are not. Lets lineage code stamp the
+        correct ``input_hashes`` instead of guessing the consumer's version.
+        """
+        schema = self.registry.require(key)
+        if schema.source == "derived" or getattr(schema, "category", None) == "style":
+            return self._derived_versions.get(key.namespace)
+        return None
+
     def _resolve_path(self, key: DatasetKey, d: date) -> Path:
         schema = self.registry.require(key)
         ns = key.namespace
-        if schema.source == "derived":
+        # Derived jobs and per-family style factors both materialise daily rows
+        # into the versioned derived directory.
+        if schema.source == "derived" or getattr(schema, "category", None) == "style":
             version = self._derived_versions.get(ns)
             if version is None:
                 raise DataContractError(
@@ -274,7 +288,7 @@ class ParquetDataLoader:
     def list_available_dates(self, request: DataRequest) -> tuple[date, ...]:
         key = request.key
         schema = self.registry.require(key)
-        if schema.source == "derived":
+        if schema.source == "derived" or getattr(schema, "category", None) == "style":
             version = self._derived_versions.get(key.namespace)
             if version is None:
                 return ()
@@ -411,6 +425,29 @@ class ParquetDerivedSink(DerivedSink):
         self.loader.configure_derived_version(namespace.namespace, version)
         req = DataRequest(key=namespace, start_date=start, end_date=end)
         return self.loader.load(req)
+
+    def existing_dates(
+        self,
+        namespace: DatasetKey,
+        version: str,
+        *,
+        start: date,
+        end: date,
+    ) -> frozenset[date]:
+        directory = self.root.derived_dir(namespace.namespace_key, version)
+        if not directory.exists():
+            return frozenset()
+        out: set[date] = set()
+        for f in directory.iterdir():
+            if f.suffix != ".parquet":
+                continue
+            try:
+                d = date.fromisoformat(f.stem)
+            except ValueError:
+                continue
+            if start <= d <= end:
+                out.add(d)
+        return frozenset(out)
 
 
 # ---- file hasher ------------------------------------------------------------

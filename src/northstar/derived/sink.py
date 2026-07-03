@@ -40,6 +40,23 @@ class DerivedSink(Protocol):
         end: date,
     ) -> PanelBlockDense: ...
 
+    def existing_dates(
+        self,
+        namespace: DatasetKey,
+        version: str,
+        *,
+        start: date,
+        end: date,
+    ) -> frozenset[date]:
+        """Trade dates already materialised in ``[start, end]`` (inclusive).
+
+        The authority on what exists is the backend that wrote it, so
+        incremental runs ask the sink rather than guessing from a path. File
+        backends list the version directory; database backends query distinct
+        dates. Used to skip already-computed days.
+        """
+        ...
+
 
 class IntradaySink(Protocol):
     """Persist a single-day intraday ``(F, N, T)`` panel (tick -> bar output)."""
@@ -71,6 +88,20 @@ class InMemoryDerivedSink:
         del meta
         self._store[(namespace.namespace, version, row.date)] = row
         return f"memory://derived/{namespace.namespace}/v{version}/{row.date.isoformat()}"
+
+    def existing_dates(
+        self,
+        namespace: DatasetKey,
+        version: str,
+        *,
+        start: date,
+        end: date,
+    ) -> frozenset[date]:
+        return frozenset(
+            d
+            for (ns, ver, d) in self._store
+            if ns == namespace.namespace and ver == version and start <= d <= end
+        )
 
     def read(
         self,
