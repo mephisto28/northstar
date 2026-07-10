@@ -269,63 +269,18 @@ def load_mysql_daily_chunk(
     batch_id: str,
     strip_prefix: bool,
 ) -> pd.DataFrame:
-    query = text(
+    price_query = text(
         f"""
         SELECT
             q.instrument,
+            q.datetime AS price_datetime,
             DATE(q.datetime) AS trade_date,
             q.open,
             q.high,
             q.low,
             q.close,
             q.volume,
-            q.turnover,
-            COALESCE(
-                (
-                    SELECT af.factor
-                    FROM {ADJUST_FACTOR_TABLE} AS af
-                    WHERE af.instrument = q.instrument
-                      AND af.datetime <= q.datetime
-                    ORDER BY af.datetime DESC
-                    LIMIT 1
-                ),
-                1.0
-            ) AS adjust_factor,
-            COALESCE(
-                (
-                    SELECT af_latest.factor
-                    FROM {ADJUST_FACTOR_TABLE} AS af_latest
-                    WHERE af_latest.instrument = q.instrument
-                      AND af_latest.datetime <= :end_dt
-                    ORDER BY af_latest.datetime DESC
-                    LIMIT 1
-                ),
-                1.0
-            ) AS latest_adjust_factor,
-            (
-                SELECT ss.limit_shares
-                FROM {SHARES_TABLE} AS ss
-                WHERE ss.instrument = q.instrument
-                  AND ss.datetime <= q.datetime
-                ORDER BY ss.datetime DESC
-                LIMIT 1
-            ) AS limited_shares,
-            (
-                SELECT ss.a_shares
-                FROM {SHARES_TABLE} AS ss
-                WHERE ss.instrument = q.instrument
-                  AND ss.datetime <= q.datetime
-                ORDER BY ss.datetime DESC
-                LIMIT 1
-            ) AS a_shares,
-            (
-                SELECT ss.share
-                FROM {SHARES_TABLE} AS ss
-                WHERE ss.instrument = q.instrument
-                  AND ss.datetime <= q.datetime
-                ORDER BY ss.datetime DESC
-                LIMIT 1
-            ) AS total_shares
+            q.turnover
         FROM {DAILY_PRICE_TABLE} AS q
         WHERE q.datetime >= :start_dt
           AND q.datetime < :next_dt
@@ -333,23 +288,90 @@ def load_mysql_daily_chunk(
         ORDER BY q.datetime, q.instrument
         """
     )
+    adjust_query = text(
+        f"""
+        SELECT
+            instrument,
+            datetime AS adjust_datetime,
+            COALESCE(factor, 1.0) AS adjust_factor
+        FROM {ADJUST_FACTOR_TABLE}
+        WHERE datetime <= :end_dt
+        ORDER BY datetime, instrument
+        """
+    )
+    shares_query = text(
+        f"""
+        SELECT
+            instrument,
+            datetime AS share_datetime,
+            limit_shares AS limited_shares,
+            a_shares,
+            share AS total_shares
+        FROM {SHARES_TABLE}
+        WHERE datetime <= :end_dt
+        ORDER BY datetime, instrument
+        """
+    )
     params = {
         "start_dt": datetime.combine(start, datetime.min.time()),
         "next_dt": datetime.combine(end + timedelta(days=1), datetime.min.time()),
         "end_dt": datetime.combine(end, datetime.max.time()),
     }
-    df = pd.read_sql_query(query, engine, params=params)
+    df = pd.read_sql_query(price_query, engine, params=params)
     if df.empty:
         return df
 
     df["instrument"] = df["instrument"].astype(str)
+    adjustments = pd.read_sql_query(adjust_query, engine, params={"end_dt": params["end_dt"]})
+    if adjustments.empty:
+        df["adjust_factor"] = 1.0
+        df["latest_adjust_factor"] = 1.0
+    else:
+        adjustments["instrument"] = adjustments["instrument"].astype(str)
+        df = pd.merge_asof(
+            df.sort_values(["price_datetime", "instrument"]),
+            adjustments.sort_values(["adjust_datetime", "instrument"]),
+            left_on="price_datetime",
+            right_on="adjust_datetime",
+            by="instrument",
+            direction="backward",
+        )
+        latest_adjustments = (
+            adjustments.sort_values(["adjust_datetime", "instrument"])
+            .groupby("instrument", sort=False)["adjust_factor"]
+            .last()
+            .rename("latest_adjust_factor")
+            .reset_index()
+        )
+        df = df.merge(latest_adjustments, on="instrument", how="left")
+        df["adjust_factor"] = df["adjust_factor"].fillna(1.0)
+        df["latest_adjust_factor"] = df["latest_adjust_factor"].fillna(1.0)
+        df.drop(columns=["adjust_datetime"], inplace=True)
+
+    shares = pd.read_sql_query(shares_query, engine, params={"end_dt": params["end_dt"]})
+    if shares.empty:
+        df["limited_shares"] = np.nan
+        df["a_shares"] = np.nan
+        df["total_shares"] = np.nan
+    else:
+        shares["instrument"] = shares["instrument"].astype(str)
+        df = pd.merge_asof(
+            df.sort_values(["price_datetime", "instrument"]),
+            shares.sort_values(["share_datetime", "instrument"]),
+            left_on="price_datetime",
+            right_on="share_datetime",
+            by="instrument",
+            direction="backward",
+        )
+        df.drop(columns=["share_datetime"], inplace=True)
+
     if strip_prefix:
         df["instrument"] = df["instrument"].str.replace(r"^[A-Za-z]+[._-]?", "", regex=True)
 
     df["trade_date"] = pd.to_datetime(df["trade_date"]).dt.date
     df["post_adjust_factor"] = df["adjust_factor"] / df["latest_adjust_factor"]
     df["float_shares"] = df["a_shares"] - df["limited_shares"].fillna(0)
-    df.drop(columns=["latest_adjust_factor", "limited_shares"], inplace=True)
+    df.drop(columns=["price_datetime", "latest_adjust_factor", "limited_shares"], inplace=True)
 
     now = datetime.now(UTC)
     df["source_updated_at"] = now
